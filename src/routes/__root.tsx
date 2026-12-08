@@ -74,38 +74,76 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 /**
- * Layar muat awal: digambar oleh CSS sebaris ini, jadi muncul sebelum berkas gaya
- * situs dan React siap. Bentuknya sengaja sama dengan layar "Memuat Data" situs
- * (logo, tulisan, tiga titik emas) supaya layar pembuka sistem HP menyatu mulus
- * ke layar memuat — tanpa kedipan hitam atau putih saat aplikasi dibuka.
+ * Kerangka muat awal: digambar oleh CSS sebaris ini, jadi muncul sebelum berkas
+ * gaya situs dan React siap. Bentuknya sengaja sama dengan kerangka halaman pada
+ * src/app/components/LayarMuat.tsx (kepala situs, kartu utama, menu, daftar kabar,
+ * navigasi bawah) supaya layar pembuka sistem HP menyatu mulus ke kerangka halaman
+ * — tanpa kedipan hijau, hitam, atau putih saat aplikasi dibuka.
  */
 const GAYA_MUAT = `
   html { color-scheme: light; }
   html, body { margin: 0; }
-  html:not(.persis-muat-selesai) body { background: #0e4b2b; }
+  html:not(.persis-muat-selesai) body { background: #f8faf8; }
+  /* Kerangka halaman: bentuk yang sama dengan src/app/components/LayarMuat.tsx. */
   #persis-muat {
     position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 14px; background: #0e4b2b;
-    color: #fff; text-align: center; padding: 0 32px;
+    background: #f8faf8; overflow: hidden;
   }
-  #persis-muat img { width: 96px; height: 96px; border-radius: 9999px; object-fit: contain; }
-  #persis-muat p {
-    margin: 4px 0 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    font-size: 15px; font-weight: 800; line-height: 1.15; letter-spacing: 0.01em;
+  #persis-muat .kepala {
+    flex: none; display: flex; align-items: center; gap: 12px;
+    background: #0e4b2b; padding: 12px 20px;
+    animation: persis-kerangka 1.6s ease-in-out infinite;
   }
-  #persis-muat span { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-  #persis-muat i {
-    display: block; width: 6px; height: 6px; border-radius: 9999px; background: #ecd27f;
-    animation: persis-muat-denyut 1.05s ease-in-out infinite;
+  #persis-muat i { display: block; border-radius: 6px; background: rgba(16, 35, 26, 0.07); }
+  #persis-muat .bulat { width: 40px; height: 40px; border-radius: 9999px; background: rgba(255, 255, 255, 0.15); flex: none; }
+  #persis-muat .nama { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #persis-muat .nama i { width: 96px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.18); }
+  #persis-muat .nama i:nth-child(2) { width: 144px; height: 14px; background: rgba(255, 255, 255, 0.26); }
+  #persis-muat .nama i:nth-child(3) { width: 80px; }
+  #persis-muat .isi {
+    flex: 1; width: 100%; max-width: 620px; margin: 0 auto; padding: 16px 20px 0;
+    overflow: hidden; animation: persis-kerangka 1.6s ease-in-out infinite;
   }
-  #persis-muat i:nth-child(2) { animation-delay: 0.16s; }
-  #persis-muat i:nth-child(3) { animation-delay: 0.32s; }
-  @keyframes persis-muat-denyut {
-    0%, 100% { opacity: 0.35; transform: translateY(0); }
-    35% { opacity: 1; transform: translateY(-3px); }
+  #persis-muat .sapaan { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  #persis-muat .sapaan i:first-child { width: 96px; height: 10px; background: rgba(16, 35, 26, 0.05); }
+  #persis-muat .sapaan i:last-child { width: 176px; height: 14px; }
+  #persis-muat .kartu { position: relative; height: 168px; border-radius: 18px; margin-bottom: 14px; }
+  #persis-muat .kartu i { position: absolute; left: 16px; background: rgba(255, 255, 255, 0.7); }
+  #persis-muat .kartu i:first-child { bottom: 32px; width: 68%; height: 12px; }
+  #persis-muat .kartu i:last-child { bottom: 16px; width: 32%; height: 8px; background: rgba(255, 255, 255, 0.45); }
+  #persis-muat .menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #persis-muat .menu i { height: 74px; border-radius: 12px; }
+  #persis-muat .baris { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 10px; }
+  #persis-muat .baris i:first-child { width: 112px; height: 12px; }
+  #persis-muat .baris i:last-child { width: 56px; height: 10px; }
+  #persis-muat .daftar { display: flex; flex-direction: column; gap: 8px; }
+  #persis-muat .daftar > div {
+    display: flex; align-items: center; gap: 12px; padding: 10px;
+    background: #fff; border: 1px solid #ebeeec; border-radius: 16px;
+  }
+  #persis-muat .daftar > div > i { flex: none; width: 72px; height: 56px; border-radius: 10px; }
+  #persis-muat .daftar span { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  #persis-muat .daftar span i { width: 100%; height: 10px; }
+  #persis-muat .daftar span i:last-child { width: 64%; background: rgba(16, 35, 26, 0.055); }
+  #persis-muat .kisi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #persis-muat .kisi i { height: 104px; border-radius: 12px; }
+  #persis-muat .bawah { flex: none; padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); }
+  #persis-muat .pil {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    max-width: 430px; height: 68px; margin: 0 auto; padding: 0 12px;
+    background: #fff; border: 1px solid #ebeeec; border-radius: 26px;
+    animation: persis-kerangka 1.6s ease-in-out infinite;
+  }
+  #persis-muat .pil i { width: 36px; height: 36px; border-radius: 9999px; background: rgba(16, 35, 26, 0.06); }
+  #persis-muat .pil i:first-child { width: 86px; background: rgba(16, 35, 26, 0.09); }
+  @keyframes persis-kerangka {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.62; }
   }
   html.persis-muat-selesai #persis-muat { display: none; }
-  @media (prefers-reduced-motion: reduce) { #persis-muat i { animation: none; opacity: 0.75; } }
+  @media (prefers-reduced-motion: reduce) {
+    #persis-muat .kepala, #persis-muat .isi, #persis-muat .pil { animation: none; }
+  }
 `;
 
 /**
@@ -242,13 +280,65 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         <div id="persis-muat" role="status" aria-live="polite" aria-label="Memuat data situs">
-          <img src="/logo-persis.png" alt="" width={96} height={96} draggable={false} />
-          <p>Memuat Data</p>
-          <span aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
+          <div className="kepala">
+            <i className="bulat" />
+            <span className="nama">
+              <i />
+              <i />
+              <i />
+            </span>
+            <i className="bulat" />
+          </div>
+          <div className="isi">
+            <div className="sapaan">
+              <i />
+              <i />
+            </div>
+            <div className="kartu">
+              <i />
+              <i />
+            </div>
+            <div className="menu">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <div className="baris">
+              <i />
+              <i />
+            </div>
+            <div className="daftar">
+              {[0, 1, 2].map((i) => (
+                <div key={i}>
+                  <i />
+                  <span>
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="baris">
+              <i />
+              <i />
+            </div>
+            <div className="kisi">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+          </div>
+          <div className="bawah">
+            <div className="pil">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+          </div>
         </div>
         {children}
         <script dangerouslySetInnerHTML={{ __html: SKRIP_TAUTAN }} />
