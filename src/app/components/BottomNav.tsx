@@ -104,7 +104,13 @@ export default function BottomNav({
   );
 }
 
-/** Menu bawah khusus portal wali santri — tetap tampilan biasa. */
+/**
+ * Menu bawah khusus portal wali santri.
+ *
+ * Urutannya tetap: Beranda (kembali ke situs utama), Nilai, Tagihan, Tahfidz, dan
+ * Profil — bagian utama portal. Bagian yang sedang dibuka ditandai lingkaran emas
+ * yang terangkat sedikit, seperti rancangan ruang siswa.
+ */
 export const tabWali = [
   { id: "beranda", label: "Beranda", icon: "home" },
   { id: "nilai", label: "Nilai", icon: "clipboard" },
@@ -132,27 +138,36 @@ export function BottomNavWali({
   return (
     <nav
       aria-label="Navigasi portal wali"
-      className="fixed bottom-0 left-0 z-40 w-full border-t border-black/5 bg-white/95 backdrop-blur"
+      className="fixed bottom-0 left-0 z-40 w-full border-t border-line bg-white"
     >
       <ul
-        className="mx-auto grid w-full max-w-[620px] grid-cols-5 px-2 pt-1.5"
-        style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto grid w-full max-w-[620px] grid-cols-5 px-2 pt-2"
+        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
         {tabWali.map((t) => {
           const ini = active === t.id;
           return (
-            <li key={t.id}>
+            <li key={t.id} className="flex justify-center">
               <button
                 type="button"
                 onClick={() => (t.id === "beranda" ? onBeranda() : onPilih(t.id))}
                 aria-current={ini ? "page" : undefined}
                 data-testid={`nav-wali-${t.id}`}
-                className={`flex w-full flex-col items-center gap-1 rounded-xl py-1.5 transition active:scale-95 ${
-                  ini ? "text-persis-900" : "text-ink-400"
-                }`}
+                className="flex w-full flex-col items-center gap-1 pb-0.5 transition active:scale-95"
               >
-                <Icon name={t.icon} className="h-[21px] w-[21px]" />
-                <span className={`text-[10px] ${ini ? "font-bold" : "font-medium"}`}>{t.label}</span>
+                {ini ? (
+                  /* Bagian yang sedang dibuka: lingkaran emas terangkat. */
+                  <span className="-mt-5 grid h-11 w-11 place-items-center rounded-full bg-gold-500 text-white shadow-[0_10px_20px_-10px_rgba(201,162,39,0.95)]">
+                    <Icon name={t.icon} className="h-[21px] w-[21px]" />
+                  </span>
+                ) : (
+                  <span className="grid h-11 w-11 place-items-center text-ink-400">
+                    <Icon name={t.icon} className="h-[21px] w-[21px]" />
+                  </span>
+                )}
+                <span className={`text-[9.5px] leading-none ${ini ? "font-bold text-persis-900" : "font-medium text-ink-400"}`}>
+                  {t.label}
+                </span>
               </button>
             </li>
           );
