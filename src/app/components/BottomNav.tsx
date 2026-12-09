@@ -107,25 +107,22 @@ export default function BottomNav({
 /**
  * Menu bawah khusus portal wali santri.
  *
- * Urutannya tetap: Beranda (kembali ke situs utama), Nilai, Tagihan, Tahfidz, dan
- * Profil — bagian utama portal. Bagian yang sedang dibuka ditandai lingkaran emas
- * yang terangkat sedikit, seperti rancangan ruang siswa.
+ * Urutannya: Beranda (kembali ke situs utama), Nilai, Profil, Tagihan, Tahfidz.
+ * Profil diletakkan di tengah sebagai menu utama portal — lingkarannya emas dan
+ * warnanya tidak berubah. Bagian lain yang sedang dibuka ditandai lingkaran lembut
+ * yang muncul dengan animasi halus (tanpa mengambang).
  */
 export const tabWali = [
   { id: "beranda", label: "Beranda", icon: "home" },
   { id: "nilai", label: "Nilai", icon: "clipboard" },
+  { id: "profil", label: "Profil", icon: "user" },
   { id: "tagihan", label: "Tagihan", icon: "wallet" },
   { id: "tahfidz", label: "Tahfidz", icon: "book-open" },
-  { id: "profil", label: "Profil", icon: "user" },
 ] as const;
 
 export type TabWali = (typeof tabWali)[number]["id"];
 export type TabWaliIsi = Exclude<TabWali, "beranda">;
 
-/**
- * Portal wali santri punya menunya sendiri: Beranda kembali ke situs utama,
- * sedangkan Nilai, Tagihan, Tahfidz, dan Profil pindah bagian di portal.
- */
 export function BottomNavWali({
   active,
   onPilih,
@@ -146,6 +143,9 @@ export function BottomNavWali({
       >
         {tabWali.map((t) => {
           const ini = active === t.id;
+          /* Menu tengah (Profil) adalah menu utama portal: warnanya tetap emas,
+             tidak berubah walau bagian lain yang sedang dibuka. */
+          const utama = t.id === "profil";
           return (
             <li key={t.id} className="flex justify-center">
               <button
@@ -155,17 +155,26 @@ export function BottomNavWali({
                 data-testid={`nav-wali-${t.id}`}
                 className="flex w-full flex-col items-center gap-1 pb-0.5 transition active:scale-95"
               >
-                {ini ? (
-                  /* Bagian yang sedang dibuka: lingkaran emas terangkat. */
+                {utama ? (
                   <span className="-mt-5 grid h-11 w-11 place-items-center rounded-full bg-gold-500 text-white shadow-[0_10px_20px_-10px_rgba(201,162,39,0.95)]">
                     <Icon name={t.icon} className="h-[21px] w-[21px]" />
                   </span>
                 ) : (
-                  <span className="grid h-11 w-11 place-items-center text-ink-400">
+                  <span
+                    className={`grid h-11 w-11 place-items-center rounded-full transition-colors duration-200 ${
+                      ini
+                        ? "pilih-muncul bg-mint-100 text-persis-900"
+                        : "text-ink-400 hover:bg-mist hover:text-ink-600"
+                    }`}
+                  >
                     <Icon name={t.icon} className="h-[21px] w-[21px]" />
                   </span>
                 )}
-                <span className={`text-[9.5px] leading-none ${ini ? "font-bold text-persis-900" : "font-medium text-ink-400"}`}>
+                <span
+                  className={`text-[9.5px] leading-none ${
+                    utama || ini ? "font-bold text-persis-900" : "font-medium text-ink-400"
+                  }`}
+                >
                   {t.label}
                 </span>
               </button>
