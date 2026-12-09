@@ -74,7 +74,7 @@ function MasukWali({ onMasuk }: { onMasuk: (pin: string) => Promise<void> }) {
   };
 
   return (
-    <main data-testid="wali-masuk" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+    <main data-testid="wali-masuk" className="pb-[calc(4.25rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
         <div className="rounded-2xl border border-black/[0.08] bg-white p-5">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-gold-400/35 bg-cream-100 text-persis-900">
@@ -270,7 +270,7 @@ export default function HalamanWali({
     return (
       <>
         <KepalaWali />
-        <main data-testid="wali-memuat" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+        <main data-testid="wali-memuat" className="pb-[calc(4.25rem+env(safe-area-inset-bottom))]">
           <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
             <p className="text-[12px] text-ink-600">Memuat data portal wali…</p>
           </div>
@@ -411,7 +411,7 @@ export default function HalamanWali({
         onNotifikasi={() => bukaProfil("notifikasi")}
         onProfil={() => bukaProfil("atas")}
       />
-      <main data-testid="wali-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+      <main data-testid="wali-page" className="pb-[calc(4.25rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-[620px] space-y-4 px-5 pt-4">
         {galat ? (
           <article className="rounded-[20px] border border-line bg-white p-4">
