@@ -107,10 +107,11 @@ export default function BottomNav({
 /**
  * Menu bawah khusus portal wali santri.
  *
- * Urutannya: Beranda (kembali ke situs utama), Nilai, Profil, Tagihan, Tahfidz.
- * Profil diletakkan di tengah sebagai menu utama portal — lingkarannya emas dan
- * warnanya tidak berubah. Bagian lain yang sedang dibuka ditandai lingkaran lembut
- * yang muncul dengan animasi halus (tanpa mengambang).
+ * Ukurannya mengikuti gambar rujukan: bilah putih tipis (59 px), ikon 20 px,
+ * nama menu 10 px tepat di bawah ikon, tanpa jarak tepi kiri/kanan.
+ * Menu tengah (Profil) adalah menu utama: lingkaran emas 35 px yang menjulang
+ * 2 px di atas garis bilah. Bagian lain yang sedang dibuka ditandai lingkaran
+ * hijau muda yang muncul dengan animasi halus (tidak mengambang).
  */
 export const tabWali = [
   { id: "beranda", label: "Beranda", icon: "home" },
@@ -135,11 +136,11 @@ export function BottomNavWali({
   return (
     <nav
       aria-label="Navigasi portal wali"
-      className="fixed bottom-0 left-0 z-40 w-full border-t border-line bg-white"
+      className="fixed bottom-0 left-0 z-40 w-full border-t border-line bg-white shadow-[0_-6px_16px_-14px_rgba(7,41,26,0.45)]"
     >
       <ul
-        className="mx-auto grid w-full max-w-[620px] grid-cols-5 px-2 pt-2"
-        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        className="mx-auto grid w-full max-w-[620px] grid-cols-5"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         {tabWali.map((t) => {
           const ini = active === t.id;
@@ -147,32 +148,36 @@ export function BottomNavWali({
              tidak berubah walau bagian lain yang sedang dibuka. */
           const utama = t.id === "profil";
           return (
-            <li key={t.id} className="flex justify-center">
+            <li key={t.id} className="flex">
               <button
                 type="button"
                 onClick={() => (t.id === "beranda" ? onBeranda() : onPilih(t.id))}
                 aria-current={ini ? "page" : undefined}
                 data-testid={`nav-wali-${t.id}`}
-                className="flex w-full flex-col items-center gap-1 pb-0.5 transition active:scale-95"
+                className="group flex w-full flex-col items-center pt-[14px] pb-[6px] transition active:scale-95"
               >
-                {utama ? (
-                  <span className="-mt-5 grid h-11 w-11 place-items-center rounded-full bg-gold-500 text-white shadow-[0_10px_20px_-10px_rgba(201,162,39,0.95)]">
-                    <Icon name={t.icon} className="h-[21px] w-[21px]" />
-                  </span>
-                ) : (
-                  <span
-                    className={`grid h-11 w-11 place-items-center rounded-full transition-colors duration-200 ${
-                      ini
-                        ? "pilih-muncul bg-mint-100 text-persis-900"
-                        : "text-ink-400 hover:bg-mist hover:text-ink-600"
-                    }`}
-                  >
-                    <Icon name={t.icon} className="h-[21px] w-[21px]" />
-                  </span>
-                )}
+                <span className="relative grid h-5 w-5 place-items-center">
+                  {utama ? (
+                    /* Menu utama: lingkaran emas, menjulang sedikit di atas bilah. */
+                    <span className="absolute -top-[16px] left-1/2 grid h-[35px] w-[35px] -translate-x-1/2 place-items-center rounded-full bg-[#f5b463] text-white shadow-[0_6px_12px_-8px_rgba(201,162,39,0.9)]">
+                      <Icon name={t.icon} strokeWidth={1.7} className="h-[18px] w-[18px]" />
+                    </span>
+                  ) : (
+                    <>
+                      {ini ? (
+                        <span className="pilih-muncul absolute top-1/2 left-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-mint-100" />
+                      ) : null}
+                      <Icon
+                        name={t.icon}
+                        strokeWidth={1.7}
+                        className={`relative h-5 w-5 ${ini ? "text-persis-950" : "text-persis-950/85 group-hover:text-persis-800"}`}
+                      />
+                    </>
+                  )}
+                </span>
                 <span
-                  className={`text-[9.5px] leading-none ${
-                    utama || ini ? "font-bold text-persis-900" : "font-medium text-ink-400"
+                  className={`mt-[6px] text-[9.5px] leading-[12px] ${
+                    utama || ini ? "font-semibold text-persis-950" : "font-medium text-ink-600"
                   }`}
                 >
                   {t.label}
