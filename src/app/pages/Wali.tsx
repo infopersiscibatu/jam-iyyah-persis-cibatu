@@ -17,6 +17,7 @@ import {
 } from "../lib/waliPortal";
 import { togolPilihan, usePilihan } from "../lib/waliPilihan";
 import { didukungPush, daftarkanPushWali, lepasPushWali, ujiPushWali, statusPushWali } from "../lib/push";
+import { BerandaWali, JudulWali, KepalaWali } from "./WaliRuang";
 
 /**
  * Portal wali santri.
@@ -141,7 +142,16 @@ function MasukWali({ onMasuk }: { onMasuk: (pin: string) => Promise<void> }) {
  */
 type KeadaanNotif = "memeriksa" | "aktif" | "belum" | "ditolak" | "takDidukung";
 
-export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: () => void }) {
+export default function HalamanWali({
+  tab,
+  onBayar,
+  onPilih,
+}: {
+  tab: WaliTab;
+  onBayar: () => void;
+  /** Pindah bagian dari menu cepat di ruang siswa. */
+  onPilih?: (t: Exclude<WaliTab, "profil">) => void;
+}) {
   const istilah = useIstilah();
   const [data, setData] = useState<DataWali | null>(null);
   const [memuat, setMemuat] = useState(true);
@@ -151,6 +161,9 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
   const pilihan = usePilihan();
   /* Foto profil: unggahan wali sendiri, disimpan pada data siswa/mahasiswa. */
   const inputFoto = useRef<HTMLInputElement>(null);
+  /* Kartu yang dituju lonceng dan avatar pada kepala situs portal. */
+  const kartuNotifikasi = useRef<HTMLElement | null>(null);
+  const kartuSantri = useRef<HTMLElement | null>(null);
   const [mengunggahFoto, setMengunggahFoto] = useState(false);
   const [galatFoto, setGalatFoto] = useState<string | null>(null);
   /* Notifikasi HP: satu HP hanya terikat pada satu akun wali yang sedang masuk. */
@@ -231,22 +244,28 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
 
   if (memuat && !data) {
     return (
-      <main data-testid="wali-memuat" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
-          <p className="text-[12px] text-ink-600">Memuat data portal wali…</p>
-        </div>
-      </main>
+      <>
+        <KepalaWali />
+        <main data-testid="wali-memuat" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
+            <p className="text-[12px] text-ink-600">Memuat data portal wali…</p>
+          </div>
+        </main>
+      </>
     );
   }
 
   if (perluPin || !data || !santri) {
     return (
-      <MasukWali
-        onMasuk={async (pin) => {
-          await masukWali(pin);
-          await muat();
-        }}
-      />
+      <>
+        <KepalaWali />
+        <MasukWali
+          onMasuk={async (pin) => {
+            await masukWali(pin);
+            await muat();
+          }}
+        />
+      </>
     );
   }
 
@@ -361,10 +380,17 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
   const belumDibayar = belum.filter((t) => t.bulanan).length;
 
   return (
-    <main data-testid="wali-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto w-full max-w-[620px] space-y-5 px-5 pt-5">
+    <>
+      <KepalaWali
+        foto={santri.foto}
+        inisial={inisial}
+        onNotifikasi={() => kartuNotifikasi.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        onProfil={() => kartuSantri.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      />
+      <main data-testid="wali-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+        <div className="mx-auto w-full max-w-[620px] space-y-4 px-5 pt-4">
         {galat ? (
-          <article className="rounded-2xl border border-black/[0.08] bg-white p-4">
+          <article className="rounded-[20px] border border-line bg-white p-4">
             <p className="text-justify text-[11.5px] leading-relaxed text-rose-700">{galat}</p>
             <button
               type="button"
@@ -377,10 +403,20 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         ) : null}
 
         {tab === "profil" ? (
+          <BerandaWali
+            data={data}
+            onPilih={(t) => (onPilih ? onPilih(t) : onBayar())}
+            onBayar={() => (onPilih ? onPilih("tagihan") : onBayar())}
+            onNotifikasi={() => kartuNotifikasi.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          />
+        ) : null}
+
+        {tab === "profil" ? (
           <>
             <article
+              ref={kartuSantri}
               data-testid="wali-kartu-santri"
-              className="rounded-2xl border border-black/[0.08] bg-white p-4"
+              className="rounded-[20px] border border-line bg-white p-4"
             >
               <div className="flex items-center gap-3">
                 <span className="relative shrink-0">
@@ -501,8 +537,9 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
 
         {tab === "profil" ? (
           <article
+            ref={kartuNotifikasi}
             data-testid="wali-kartu-notifikasi"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
@@ -557,9 +594,24 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         ) : null}
 
         {tab === "tagihan" ? (
+          <JudulWali
+            judul="Tagihan"
+            keterangan="Total yang belum dibayar, pembayaran yang sedang diperiksa bendahara, dan riwayat pembayaran."
+          />
+        ) : null}
+
+        {tab === "nilai" ? (
+          <JudulWali judul="Nilai" keterangan={`Nilai ${istilah.materiKecil} yang sudah diterbitkan ${istilah.unit}.`} />
+        ) : null}
+
+        {tab === "tahfidz" ? (
+          <JudulWali judul="Tahfidz" keterangan="Catatan setoran hafalan yang sudah dinilai pembimbing." />
+        ) : null}
+
+        {tab === "tagihan" ? (
           <article
             data-testid="wali-kartu-tagihan"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -663,7 +715,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "tagihan" && menunggu.length > 0 ? (
           <article
             data-testid="wali-kartu-menunggu"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -717,7 +769,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "tagihan" ? (
           <article
             data-testid="wali-kartu-riwayat"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
@@ -782,7 +834,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "nilai" ? (
           <article
             data-testid="wali-kartu-nilai"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -847,7 +899,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "tahfidz" ? (
           <article
             data-testid="wali-kartu-tahfidz"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
@@ -909,7 +961,8 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
           </a>
           .
         </p>
-      </div>
-    </main>
+        </div>
+      </main>
+    </>
   );
 }
