@@ -104,29 +104,22 @@ export default function BottomNav({
   );
 }
 
-/**
- * Menu bawah khusus portal wali santri.
- *
- * Ukurannya mengikuti gambar rujukan: bilah putih 60 px, ikon 22 px, nama menu
- * 10,5 px dan sejajar rata untuk semua menu. Menu tengah (Profil) adalah menu
- * utama: bulatan putih 44 px berbayang sebagai alas, di dalamnya bulatan emas
- * 40 px dengan ikon gelap — persis susunan pada gambar contoh (cincin putih
- * hanya 2 px, seperti pada contoh). Bulatan itu menjulang 7 px di atas garis
- * bilah dan tidak menggeser nama menu di bawahnya.
- * Bagian lain yang sedang dibuka ditandai lingkaran hijau muda beranimasi halus
- * (tidak mengambang).
- */
+/** Menu bawah khusus portal wali santri — tetap tampilan biasa. */
 export const tabWali = [
   { id: "beranda", label: "Beranda", icon: "home" },
   { id: "nilai", label: "Nilai", icon: "clipboard" },
-  { id: "profil", label: "Profil", icon: "user" },
   { id: "tagihan", label: "Tagihan", icon: "wallet" },
   { id: "tahfidz", label: "Tahfidz", icon: "book-open" },
+  { id: "profil", label: "Profil", icon: "user" },
 ] as const;
 
 export type TabWali = (typeof tabWali)[number]["id"];
 export type TabWaliIsi = Exclude<TabWali, "beranda">;
 
+/**
+ * Portal wali santri punya menunya sendiri: Beranda kembali ke situs utama,
+ * sedangkan Nilai, Tagihan, Tahfidz, dan Profil pindah bagian di portal.
+ */
 export function BottomNavWali({
   active,
   onPilih,
@@ -139,57 +132,27 @@ export function BottomNavWali({
   return (
     <nav
       aria-label="Navigasi portal wali"
-      className="fixed bottom-0 left-0 z-40 w-full border-t border-line bg-white shadow-[0_-6px_16px_-14px_rgba(7,41,26,0.45)]"
+      className="fixed bottom-0 left-0 z-40 w-full border-t border-black/5 bg-white/95 backdrop-blur"
     >
       <ul
-        className="mx-auto grid w-full max-w-[620px] grid-cols-5"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="mx-auto grid w-full max-w-[620px] grid-cols-5 px-2 pt-1.5"
+        style={{ paddingBottom: "max(0.375rem, env(safe-area-inset-bottom))" }}
       >
         {tabWali.map((t) => {
           const ini = active === t.id;
-          /* Menu tengah (Profil) adalah menu utama portal: warnanya tetap emas,
-             tidak berubah walau bagian lain yang sedang dibuka. */
-          const utama = t.id === "profil";
           return (
-            <li key={t.id} className="flex">
+            <li key={t.id}>
               <button
                 type="button"
                 onClick={() => (t.id === "beranda" ? onBeranda() : onPilih(t.id))}
                 aria-current={ini ? "page" : undefined}
                 data-testid={`nav-wali-${t.id}`}
-                className="group flex w-full flex-col items-center pt-3 pb-[6px] transition active:scale-95"
+                className={`flex w-full flex-col items-center gap-1 rounded-xl py-1.5 transition active:scale-95 ${
+                  ini ? "text-persis-900" : "text-ink-400"
+                }`}
               >
-                {/* Kotak ikon tingginya sama untuk semua menu supaya nama menu rata. */}
-                <span className="relative grid h-[22px] w-[22px] place-items-center">
-                  {utama ? (
-                    <>
-                      {/* Bulatan putih berbayang (alas) + bulatan emas di dalamnya. */}
-                      <span className="absolute -top-[20px] left-1/2 grid h-[44px] w-[44px] -translate-x-1/2 place-items-center rounded-full bg-white shadow-[0_3px_8px_-3px_rgba(7,41,26,0.32)]">
-                        <span className="grid h-[40px] w-[40px] place-items-center rounded-full bg-[#f5b463]">
-                          <Icon name={t.icon} className="h-[20px] w-[20px] text-persis-950" />
-                        </span>
-                      </span>
-                      <span aria-hidden="true" className="block h-[22px] w-[22px]" />
-                    </>
-                  ) : (
-                    <>
-                      {ini ? (
-                        <span className="pilih-muncul absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-mint-100" />
-                      ) : null}
-                      <Icon
-                        name={t.icon}
-                        className={`relative h-[22px] w-[22px] ${ini ? "text-persis-950" : "text-persis-950/85 group-hover:text-persis-800"}`}
-                      />
-                    </>
-                  )}
-                </span>
-                <span
-                  className={`mt-[7px] text-[10.5px] leading-[13px] ${
-                    utama || ini ? "font-semibold text-persis-950" : "font-medium text-ink-600"
-                  }`}
-                >
-                  {t.label}
-                </span>
+                <Icon name={t.icon} className="h-[21px] w-[21px]" />
+                <span className={`text-[10px] ${ini ? "font-bold" : "font-medium"}`}>{t.label}</span>
               </button>
             </li>
           );
