@@ -107,11 +107,13 @@ export default function BottomNav({
 /**
  * Menu bawah khusus portal wali santri.
  *
- * Ukurannya mengikuti gambar rujukan: bilah putih tipis (59 px), ikon 20 px,
- * nama menu 10 px tepat di bawah ikon, tanpa jarak tepi kiri/kanan.
- * Menu tengah (Profil) adalah menu utama: lingkaran emas 35 px yang menjulang
- * 2 px di atas garis bilah. Bagian lain yang sedang dibuka ditandai lingkaran
- * hijau muda yang muncul dengan animasi halus (tidak mengambang).
+ * Ukurannya mengikuti gambar rujukan: bilah putih 64 px, ikon 22 px, nama menu
+ * 10,5 px dan sejajar rata untuk semua menu. Menu tengah (Profil) adalah menu
+ * utama: bulatan putih 54 px berbayang sebagai alas, di dalamnya bulatan emas
+ * 40 px dengan ikon gelap — persis susunan pada gambar contoh. Bulatan itu
+ * menjulang 9 px di atas garis bilah dan tidak menggeser nama menu di bawahnya.
+ * Bagian lain yang sedang dibuka ditandai lingkaran hijau muda beranimasi halus
+ * (tidak mengambang).
  */
 export const tabWali = [
   { id: "beranda", label: "Beranda", icon: "home" },
@@ -154,29 +156,34 @@ export function BottomNavWali({
                 onClick={() => (t.id === "beranda" ? onBeranda() : onPilih(t.id))}
                 aria-current={ini ? "page" : undefined}
                 data-testid={`nav-wali-${t.id}`}
-                className="group flex w-full flex-col items-center pt-[14px] pb-[6px] transition active:scale-95"
+                className="group flex w-full flex-col items-center pt-4 pb-[6px] transition active:scale-95"
               >
-                <span className="relative grid h-5 w-5 place-items-center">
+                {/* Kotak ikon tingginya sama untuk semua menu supaya nama menu rata. */}
+                <span className="relative grid h-[22px] w-[22px] place-items-center">
                   {utama ? (
-                    /* Menu utama: lingkaran emas, menjulang sedikit di atas bilah. */
-                    <span className="absolute -top-[16px] left-1/2 grid h-[35px] w-[35px] -translate-x-1/2 place-items-center rounded-full bg-[#f5b463] text-white shadow-[0_6px_12px_-8px_rgba(201,162,39,0.9)]">
-                      <Icon name={t.icon} strokeWidth={1.7} className="h-[18px] w-[18px]" />
-                    </span>
+                    <>
+                      {/* Bulatan putih berbayang (alas) + bulatan emas di dalamnya. */}
+                      <span className="absolute -top-[26px] left-1/2 grid h-[54px] w-[54px] -translate-x-1/2 place-items-center rounded-full bg-white shadow-[0_6px_14px_-6px_rgba(7,41,26,0.35)]">
+                        <span className="grid h-[40px] w-[40px] place-items-center rounded-full bg-[#f5b463]">
+                          <Icon name={t.icon} className="h-[20px] w-[20px] text-persis-950" />
+                        </span>
+                      </span>
+                      <span aria-hidden="true" className="block h-[22px] w-[22px]" />
+                    </>
                   ) : (
                     <>
                       {ini ? (
-                        <span className="pilih-muncul absolute top-1/2 left-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-mint-100" />
+                        <span className="pilih-muncul absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-mint-100" />
                       ) : null}
                       <Icon
                         name={t.icon}
-                        strokeWidth={1.7}
-                        className={`relative h-5 w-5 ${ini ? "text-persis-950" : "text-persis-950/85 group-hover:text-persis-800"}`}
+                        className={`relative h-[22px] w-[22px] ${ini ? "text-persis-950" : "text-persis-950/85 group-hover:text-persis-800"}`}
                       />
                     </>
                   )}
                 </span>
                 <span
-                  className={`mt-[6px] text-[9.5px] leading-[12px] ${
+                  className={`mt-[7px] text-[10.5px] leading-[13px] ${
                     utama || ini ? "font-semibold text-persis-950" : "font-medium text-ink-600"
                   }`}
                 >
