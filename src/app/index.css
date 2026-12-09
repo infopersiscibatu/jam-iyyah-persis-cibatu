@@ -206,3 +206,16 @@ body {
 .isi-kaya table { width: 100%; border-collapse: collapse; font-size: 0.95em; display: block; overflow-x: auto; }
 .isi-kaya td, .isi-kaya th { border: 1px solid rgba(0,0,0,0.12); padding: 0.35rem 0.5rem; }
 .isi-kaya hr { border-color: rgba(0,0,0,0.1); }
+
+/* Menu bawah portal wali: bagian yang sedang dibuka muncul dengan lembut
+   (memudar + membesar sedikit) — bukan mengambang seperti menu tengah. */
+@keyframes pilihMuncul {
+  from { opacity: 0; transform: scale(0.88); }
+  to { opacity: 1; transform: scale(1); }
+}
+.pilih-muncul {
+  animation: 0.22s ease-out both pilihMuncul;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pilih-muncul { animation: none; }
+}
