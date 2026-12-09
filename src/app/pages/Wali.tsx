@@ -164,6 +164,10 @@ export default function HalamanWali({
   /* Kartu yang dituju lonceng dan avatar pada kepala situs portal. */
   const kartuNotifikasi = useRef<HTMLElement | null>(null);
   const kartuSantri = useRef<HTMLElement | null>(null);
+  /* Rincian profil (identitas santri + notifikasi) adalah layar sendiri di dalam
+     menu Profil — tidak lagi menumpuk di bawah ruang siswa. */
+  const [layarProfil, setLayarProfil] = useState(false);
+  const [tujuanProfil, setTujuanProfil] = useState<"atas" | "notifikasi">("atas");
   const [mengunggahFoto, setMengunggahFoto] = useState(false);
   const [galatFoto, setGalatFoto] = useState<string | null>(null);
   /* Notifikasi HP: satu HP hanya terikat pada satu akun wali yang sedang masuk. */
@@ -174,6 +178,26 @@ export default function HalamanWali({
 
   /* Seluruh ayat yang sudah disetor — ditampilkan pada kartu catatan setoran. */
   const totalAyatSetoran = (data?.tahfidz.setoran ?? []).reduce((n, t) => n + (t.jumlahAyat ?? 0), 0);
+
+  /* Setelah layar profil terbuka, gulir ke bagian yang dituju lonceng. */
+  useEffect(() => {
+    if (!layarProfil) return;
+    if (tujuanProfil === "notifikasi") {
+      kartuNotifikasi.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [layarProfil, tujuanProfil]);
+
+  /* Pindah bagian lain lewat navigasi bawah: layar profil ditutup lagi. */
+  useEffect(() => {
+    if (tab !== "profil") setLayarProfil(false);
+  }, [tab]);
+
+  const bukaProfil = (tujuan: "atas" | "notifikasi" = "atas") => {
+    setTujuanProfil(tujuan);
+    setLayarProfil(true);
+  };
 
   const muat = async () => {
     setMemuat(true);
@@ -384,8 +408,8 @@ export default function HalamanWali({
       <KepalaWali
         foto={santri.foto}
         inisial={inisial}
-        onNotifikasi={() => kartuNotifikasi.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        onProfil={() => kartuSantri.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        onNotifikasi={() => bukaProfil("notifikasi")}
+        onProfil={() => bukaProfil("atas")}
       />
       <main data-testid="wali-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-[620px] space-y-4 px-5 pt-4">
@@ -402,21 +426,36 @@ export default function HalamanWali({
           </article>
         ) : null}
 
-        {tab === "profil" ? (
+        {tab === "profil" && !layarProfil ? (
           <BerandaWali
             data={data}
             onPilih={(t) => (onPilih ? onPilih(t) : onBayar())}
             onBayar={() => (onPilih ? onPilih("tagihan") : onBayar())}
-            onNotifikasi={() => kartuNotifikasi.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onProfil={() => bukaProfil("atas")}
           />
         ) : null}
 
-        {tab === "profil" ? (
+        {tab === "profil" && layarProfil ? (
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              data-testid="wali-profil-kembali"
+              onClick={() => setLayarProfil(false)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-2 text-[11px] font-semibold text-persis-900 transition active:scale-95"
+            >
+              <Icon name="arrow-right" className="h-3.5 w-3.5 rotate-180" />
+              Ruang siswa
+            </button>
+            <span className="font-header text-[12.5px] font-extrabold text-ink-900">Profil santri</span>
+          </div>
+        ) : null}
+
+        {tab === "profil" && layarProfil ? (
           <>
             <article
               ref={kartuSantri}
               data-testid="wali-kartu-santri"
-              className="rounded-[20px] border border-line bg-white p-4"
+              className="scroll-mt-16 rounded-[20px] border border-line bg-white p-4"
             >
               <div className="flex items-center gap-3">
                 <span className="relative shrink-0">
@@ -535,11 +574,11 @@ export default function HalamanWali({
           </>
         ) : null}
 
-        {tab === "profil" ? (
+        {tab === "profil" && layarProfil ? (
           <article
             ref={kartuNotifikasi}
             data-testid="wali-kartu-notifikasi"
-            className="rounded-[20px] border border-line bg-white p-4"
+            className="scroll-mt-16 rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">

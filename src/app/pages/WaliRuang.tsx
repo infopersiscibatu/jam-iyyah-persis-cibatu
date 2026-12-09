@@ -39,7 +39,7 @@ export function KepalaWali({
   const merek = kota ? `PERSIS ${kota}` : identitas.nama;
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-line bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 w-full bg-persis-900 shadow-[0_1px_0_0_rgba(255,255,255,0.08)]">
       <div className="mx-auto flex w-full max-w-[620px] items-center gap-2 px-4 py-2.5">
         <img
           src={identitas.logo}
@@ -47,11 +47,11 @@ export function KepalaWali({
           className="h-8 w-8 shrink-0 object-contain"
           draggable={false}
         />
-        <span className="font-header min-w-0 truncate text-[14.5px] font-extrabold tracking-[-0.01em] text-persis-950">
+        <span className="font-header min-w-0 truncate text-[14.5px] font-extrabold tracking-[-0.01em] text-white">
           {merek}
         </span>
-        <span className="mx-0.5 h-4 w-px shrink-0 bg-line" />
-        <span className="shrink-0 text-[9.5px] font-semibold tracking-[0.14em] text-gold-600 uppercase">
+        <span className="mx-0.5 h-4 w-px shrink-0 bg-white/20" />
+        <span className="shrink-0 text-[9.5px] font-semibold tracking-[0.14em] text-gold-300 uppercase">
           Ruang siswa
         </span>
 
@@ -61,7 +61,7 @@ export function KepalaWali({
               type="button"
               onClick={onNotifikasi}
               aria-label="Notifikasi"
-              className="grid h-9 w-9 place-items-center rounded-full text-ink-600 transition hover:bg-mist active:scale-95"
+              className="grid h-9 w-9 place-items-center rounded-full text-white/90 transition hover:bg-white/10 active:scale-95"
             >
               <Icon name="bell" className="h-[19px] w-[19px]" />
             </button>
@@ -71,12 +71,12 @@ export function KepalaWali({
               type="button"
               onClick={onProfil}
               aria-label="Profil santri"
-              className="grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-line bg-mist transition active:scale-95"
+              className="grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-white/25 bg-white/10 transition active:scale-95"
             >
               {foto ? (
                 <img src={foto} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="font-header text-[11px] font-extrabold text-persis-800">{inisial || "?"}</span>
+                <span className="font-header text-[11px] font-extrabold text-white">{inisial || "?"}</span>
               )}
             </button>
           ) : null}
@@ -148,12 +148,13 @@ export function BerandaWali({
   data,
   onPilih,
   onBayar,
-  onNotifikasi,
+  onProfil,
 }: {
   data: DataWali;
   onPilih: (t: "nilai" | "tagihan" | "tahfidz") => void;
   onBayar: () => void;
-  onNotifikasi: () => void;
+  /** Membuka rincian profil santri. */
+  onProfil: () => void;
 }) {
   const namaDepan = (data.santri.nama || "").trim().split(/\s+/)[0] || "Ananda";
   const belum = data.tagihan.filter((t) => t.status === "belum");
@@ -233,7 +234,7 @@ export function BerandaWali({
           warna="bg-pastelrose text-rose-700"
           onClick={() => onPilih("tahfidz")}
         />
-        <Petak ikon="bell" label="Notifikasi" warna="bg-cream-100 text-persis-900" onClick={onNotifikasi} />
+        <Petak ikon="user" label="Profil" warna="bg-cream-100 text-persis-900" onClick={onProfil} />
       </div>
 
       {/* Keterangan singkat keadaan tagihan. */}
