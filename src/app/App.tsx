@@ -261,8 +261,8 @@ export default function App() {
     <div className={`min-h-dvh bg-page ${panel ? "" : tab === "beranda" ? "pb-[96px]" : "pb-[64px]"}`}>
       <DialogIzinNotifikasi />
 
-      {/* Panel admin tampil tanpa kepala situs pengunjung. */}
-      {panel || tab === "beranda" ? null : (
+      {/* Panel admin dan portal wali punya kepalanya sendiri; beranda memakai kepala bergambar. */}
+      {panel || tab === "beranda" || tab === "wali" ? null : (
          <Header
           scrolled={scrolled}
           onBeranda={() => pindah("beranda")}
@@ -315,7 +315,11 @@ export default function App() {
       {tab === "kajian" ? <HalamanKajian sasaran={slug} /> : null}
       {tab === "info" ? <HalamanDonasi onOpen={(s) => pindah("donasi-detail", s)} /> : null}
       {tab === "wali" ? (
-        <HalamanWali tab={(slug as WaliTab) ?? "profil"} onBayar={() => pindah("wali-bayar")} />
+        <HalamanWali
+          tab={(slug as WaliTab) ?? "profil"}
+          onBayar={() => pindah("wali-bayar")}
+          onPilih={(t) => pindah("wali", t)}
+        />
       ) : null}
       {tab === "wali-bayar" ? <HalamanWaliBayar onKembali={() => pindah("wali")} /> : null}
       {/*
