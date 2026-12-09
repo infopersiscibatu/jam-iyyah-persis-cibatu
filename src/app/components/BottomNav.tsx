@@ -107,11 +107,12 @@ export default function BottomNav({
 /**
  * Menu bawah khusus portal wali santri.
  *
- * Ukurannya mengikuti gambar rujukan: bilah putih 64 px, ikon 22 px, nama menu
+ * Ukurannya mengikuti gambar rujukan: bilah putih 60 px, ikon 22 px, nama menu
  * 10,5 px dan sejajar rata untuk semua menu. Menu tengah (Profil) adalah menu
- * utama: bulatan putih 54 px berbayang sebagai alas, di dalamnya bulatan emas
- * 40 px dengan ikon gelap — persis susunan pada gambar contoh. Bulatan itu
- * menjulang 9 px di atas garis bilah dan tidak menggeser nama menu di bawahnya.
+ * utama: bulatan putih 44 px berbayang sebagai alas, di dalamnya bulatan emas
+ * 40 px dengan ikon gelap — persis susunan pada gambar contoh (cincin putih
+ * hanya 2 px, seperti pada contoh). Bulatan itu menjulang 7 px di atas garis
+ * bilah dan tidak menggeser nama menu di bawahnya.
  * Bagian lain yang sedang dibuka ditandai lingkaran hijau muda beranimasi halus
  * (tidak mengambang).
  */
@@ -156,14 +157,14 @@ export function BottomNavWali({
                 onClick={() => (t.id === "beranda" ? onBeranda() : onPilih(t.id))}
                 aria-current={ini ? "page" : undefined}
                 data-testid={`nav-wali-${t.id}`}
-                className="group flex w-full flex-col items-center pt-4 pb-[6px] transition active:scale-95"
+                className="group flex w-full flex-col items-center pt-3 pb-[6px] transition active:scale-95"
               >
                 {/* Kotak ikon tingginya sama untuk semua menu supaya nama menu rata. */}
                 <span className="relative grid h-[22px] w-[22px] place-items-center">
                   {utama ? (
                     <>
                       {/* Bulatan putih berbayang (alas) + bulatan emas di dalamnya. */}
-                      <span className="absolute -top-[26px] left-1/2 grid h-[54px] w-[54px] -translate-x-1/2 place-items-center rounded-full bg-white shadow-[0_6px_14px_-6px_rgba(7,41,26,0.35)]">
+                      <span className="absolute -top-[20px] left-1/2 grid h-[44px] w-[44px] -translate-x-1/2 place-items-center rounded-full bg-white shadow-[0_3px_8px_-3px_rgba(7,41,26,0.32)]">
                         <span className="grid h-[40px] w-[40px] place-items-center rounded-full bg-[#f5b463]">
                           <Icon name={t.icon} className="h-[20px] w-[20px] text-persis-950" />
                         </span>
