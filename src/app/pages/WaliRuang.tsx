@@ -1,6 +1,7 @@
 import { Icon } from "../components/Icons";
 import { identitas } from "../data/content";
 import { rupiah } from "../lib/format";
+import { useIstilah } from "../lib/istilah";
 import type { DataWali } from "../lib/waliPortal";
 
 /**
@@ -37,6 +38,8 @@ export function KepalaWali({
   /* Nama ringkas untuk kepala situs: "PERSIS" + kota cabang, mis. "PERSIS Cibatu". */
   const kota = identitas.wilayah.split(/[–—-]/)[0]?.trim();
   const merek = kota ? `PERSIS ${kota}` : identitas.nama;
+  /* Penyebutan ruang dan profil mengikuti jenjang unit: "Ruang Siswa"/"Ruang Mahasiswa". */
+  const istilah = useIstilah();
 
   return (
     <header className="sticky top-0 z-40 w-full bg-persis-900 shadow-[0_1px_0_0_rgba(255,255,255,0.08)]">
@@ -52,7 +55,7 @@ export function KepalaWali({
         </span>
         <span className="mx-0.5 h-4 w-px shrink-0 bg-white/20" />
         <span className="shrink-0 text-[9.5px] font-semibold tracking-[0.14em] text-gold-300 uppercase">
-          Ruang siswa
+          {istilah.ruang}
         </span>
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
@@ -70,7 +73,7 @@ export function KepalaWali({
             <button
               type="button"
               onClick={onProfil}
-              aria-label="Profil santri"
+              aria-label={istilah.profilPeserta}
               className="grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-white/25 bg-white/10 transition active:scale-95"
             >
               {foto ? (

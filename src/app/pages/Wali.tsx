@@ -300,10 +300,15 @@ export default function HalamanWali({
      Baris jurusan hanya muncul untuk jenjang yang memang punya jurusan — RA dan MI
      umumnya tidak, sedangkan MA dan kampus punya program. */
   const adaJurusan = santri.adaJurusan || Boolean(santri.programNama || santri.program);
+  /* Penyebutan tingkat mengikuti jenjang: "Kelas" untuk sekolah/madrasah, "Semester" untuk
+     kampus. Awalan "Kelas"/"Semester" pada isinya dibuang supaya tidak terbaca dobel. */
+  const tingkatSantri = String(santri.kelas || "")
+    .replace(/^(kelas|semester)\s+/i, "")
+    .trim();
   const barisProfil: { label: string; nilai: string }[] = [
     { label: istilah.statUnit, nilai: santri.sekolah || "—" },
     { label: "Jenjang pendidikan", nilai: santri.jenjang || "—" },
-    { label: "Kelas", nilai: santri.kelas || "—" },
+    { label: istilah.tingkat, nilai: tingkatSantri || "—" },
     ...(adaJurusan
       ? [{ label: istilah.jurusan, nilai: santri.programNama || santri.program || "—" }]
       : []),
@@ -444,9 +449,9 @@ export default function HalamanWali({
               className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-2 text-[11px] font-semibold text-persis-900 transition active:scale-95"
             >
               <Icon name="arrow-right" className="h-3.5 w-3.5 rotate-180" />
-              Ruang siswa
+              {istilah.ruang}
             </button>
-            <span className="font-header text-[12.5px] font-extrabold text-ink-900">Profil santri</span>
+            <span className="font-header text-[12.5px] font-extrabold text-ink-900">{istilah.profilPeserta}</span>
           </div>
         ) : null}
 
