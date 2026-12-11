@@ -17,6 +17,7 @@ import {
 } from "../lib/waliPortal";
 import { togolPilihan, usePilihan } from "../lib/waliPilihan";
 import { didukungPush, daftarkanPushWali, lepasPushWali, ujiPushWali, statusPushWali } from "../lib/push";
+import { BerandaWali, JudulWali, KepalaWali } from "./WaliRuang";
 
 /**
  * Portal wali santri.
@@ -141,7 +142,16 @@ function MasukWali({ onMasuk }: { onMasuk: (pin: string) => Promise<void> }) {
  */
 type KeadaanNotif = "memeriksa" | "aktif" | "belum" | "ditolak" | "takDidukung";
 
-export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: () => void }) {
+export default function HalamanWali({
+  tab,
+  onBayar,
+  onPilih,
+}: {
+  tab: WaliTab;
+  onBayar: () => void;
+  /** Pindah bagian dari menu cepat di ruang siswa. */
+  onPilih?: (t: Exclude<WaliTab, "profil">) => void;
+}) {
   const istilah = useIstilah();
   const [data, setData] = useState<DataWali | null>(null);
   const [memuat, setMemuat] = useState(true);
@@ -151,6 +161,13 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
   const pilihan = usePilihan();
   /* Foto profil: unggahan wali sendiri, disimpan pada data siswa/mahasiswa. */
   const inputFoto = useRef<HTMLInputElement>(null);
+  /* Kartu yang dituju lonceng dan avatar pada kepala situs portal. */
+  const kartuNotifikasi = useRef<HTMLElement | null>(null);
+  const kartuSantri = useRef<HTMLElement | null>(null);
+  /* Rincian profil (identitas santri + notifikasi) adalah layar sendiri di dalam
+     menu Profil — tidak lagi menumpuk di bawah ruang siswa. */
+  const [layarProfil, setLayarProfil] = useState(false);
+  const [tujuanProfil, setTujuanProfil] = useState<"atas" | "notifikasi">("atas");
   const [mengunggahFoto, setMengunggahFoto] = useState(false);
   const [galatFoto, setGalatFoto] = useState<string | null>(null);
   /* Notifikasi HP: satu HP hanya terikat pada satu akun wali yang sedang masuk. */
@@ -161,6 +178,26 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
 
   /* Seluruh ayat yang sudah disetor — ditampilkan pada kartu catatan setoran. */
   const totalAyatSetoran = (data?.tahfidz.setoran ?? []).reduce((n, t) => n + (t.jumlahAyat ?? 0), 0);
+
+  /* Setelah layar profil terbuka, gulir ke bagian yang dituju lonceng. */
+  useEffect(() => {
+    if (!layarProfil) return;
+    if (tujuanProfil === "notifikasi") {
+      kartuNotifikasi.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [layarProfil, tujuanProfil]);
+
+  /* Pindah bagian lain lewat navigasi bawah: layar profil ditutup lagi. */
+  useEffect(() => {
+    if (tab !== "profil") setLayarProfil(false);
+  }, [tab]);
+
+  const bukaProfil = (tujuan: "atas" | "notifikasi" = "atas") => {
+    setTujuanProfil(tujuan);
+    setLayarProfil(true);
+  };
 
   const muat = async () => {
     setMemuat(true);
@@ -231,41 +268,42 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
 
   if (memuat && !data) {
     return (
-      <main data-testid="wali-memuat" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
-          <p className="text-[12px] text-ink-600">Memuat data portal wali…</p>
-        </div>
-      </main>
+      <>
+        <KepalaWali />
+        <main data-testid="wali-memuat" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
+            <p className="text-[12px] text-ink-600">Memuat data portal wali…</p>
+          </div>
+        </main>
+      </>
     );
   }
 
   if (perluPin || !data || !santri) {
     return (
-      <MasukWali
-        onMasuk={async (pin) => {
-          await masukWali(pin);
-          await muat();
-        }}
-      />
+      <>
+        <KepalaWali />
+        <MasukWali
+          onMasuk={async (pin) => {
+            await masukWali(pin);
+            await muat();
+          }}
+        />
+      </>
     );
   }
 
   /* Profil memuat data yang sama dengan kolom tabel siswa/mahasiswa di Admin Sekolah:
-     nama, nama sekolah/kampus, jenjang, jurusan, nama orang tua, dan nomor WhatsApp.
+     nama, nama sekolah/kampus, jenjang, kelas, jurusan, nama orang tua, dan nomor WhatsApp.
+     Kelas diisi petugas sekolah lewat menu Kelas (rombel), sehingga barisnya muncul
+     tepat di bawah jenjang pendidikan.
      Baris jurusan hanya muncul untuk jenjang yang memang punya jurusan — RA dan MI
      umumnya tidak, sedangkan MA dan kampus punya program. */
   const adaJurusan = santri.adaJurusan || Boolean(santri.programNama || santri.program);
-  /* Tingkat peserta: "Kelas VIII B" untuk sekolah/madrasah, "Semester 3" untuk kampus.
-     Nilai dari sekolah kadang sudah memuat kata "Kelas"/"Semester", jadi dibersihkan
-     lebih dulu agar labelnya tidak berulang. */
-  const tingkat = (santri.kelas || "")
-    .replace(/^\s*(kelas|semester)\s*[:.]?\s*/i, "")
-    .trim();
-
   const barisProfil: { label: string; nilai: string }[] = [
     { label: istilah.statUnit, nilai: santri.sekolah || "—" },
     { label: "Jenjang pendidikan", nilai: santri.jenjang || "—" },
-    ...(tingkat ? [{ label: istilah.tingkat, nilai: tingkat }] : []),
+    { label: "Kelas", nilai: santri.kelas || "—" },
     ...(adaJurusan
       ? [{ label: istilah.jurusan, nilai: santri.programNama || santri.program || "—" }]
       : []),
@@ -366,26 +404,17 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
   const belumDibayar = belum.filter((t) => t.bulanan).length;
 
   return (
-    <main data-testid="wali-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto w-full max-w-[620px] space-y-5 px-5 pt-5">
-        {/* Judul ruang mengikuti jenjang akun yang masuk:
-            sekolah/madrasah "Ruang Siswa", perguruan tinggi "Ruang Mahasiswa". */}
-        <header className="pt-1">
-          <p className="text-[10px] font-bold tracking-[0.16em] text-persis-900 uppercase">{istilah.portal}</p>
-          <h1
-            data-testid="wali-ruang"
-            className="font-header mt-1 text-[17px] leading-snug font-extrabold text-persis-900"
-          >
-            {istilah.ruang}
-          </h1>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-ink-600">
-            {santri.nama}
-            {santri.sekolah ? ` · ${santri.sekolah}` : ""}
-          </p>
-        </header>
-
+    <>
+      <KepalaWali
+        foto={santri.foto}
+        inisial={inisial}
+        onNotifikasi={() => bukaProfil("notifikasi")}
+        onProfil={() => bukaProfil("atas")}
+      />
+      <main data-testid="wali-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+        <div className="mx-auto w-full max-w-[620px] space-y-4 px-5 pt-4">
         {galat ? (
-          <article className="rounded-2xl border border-black/[0.08] bg-white p-4">
+          <article className="rounded-[20px] border border-line bg-white p-4">
             <p className="text-justify text-[11.5px] leading-relaxed text-rose-700">{galat}</p>
             <button
               type="button"
@@ -397,19 +426,38 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
           </article>
         ) : null}
 
-        {tab === "profil" ? (
+        {tab === "profil" && !layarProfil ? (
+          <BerandaWali
+            data={data}
+            onPilih={(t) => (onPilih ? onPilih(t) : onBayar())}
+            onBayar={() => (onPilih ? onPilih("tagihan") : onBayar())}
+            onProfil={() => bukaProfil("atas")}
+          />
+        ) : null}
+
+        {tab === "profil" && layarProfil ? (
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              data-testid="wali-profil-kembali"
+              onClick={() => setLayarProfil(false)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-2 text-[11px] font-semibold text-persis-900 transition active:scale-95"
+            >
+              <Icon name="arrow-right" className="h-3.5 w-3.5 rotate-180" />
+              Ruang siswa
+            </button>
+            <span className="font-header text-[12.5px] font-extrabold text-ink-900">Profil santri</span>
+          </div>
+        ) : null}
+
+        {tab === "profil" && layarProfil ? (
           <>
             <article
+              ref={kartuSantri}
               data-testid="wali-kartu-santri"
-              className="rounded-2xl border border-black/[0.08] bg-white p-4"
+              className="scroll-mt-16 rounded-[20px] border border-line bg-white p-4"
             >
-              <p
-                data-testid="wali-profil-judul"
-                className="text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase"
-              >
-                {istilah.profilPeserta}
-              </p>
-              <div className="mt-2.5 flex items-center gap-3">
+              <div className="flex items-center gap-3">
                 <span className="relative shrink-0">
                   {santri.foto ? (
                     <img
@@ -526,10 +574,11 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
           </>
         ) : null}
 
-        {tab === "profil" ? (
+        {tab === "profil" && layarProfil ? (
           <article
+            ref={kartuNotifikasi}
             data-testid="wali-kartu-notifikasi"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="scroll-mt-16 rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
@@ -584,9 +633,24 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         ) : null}
 
         {tab === "tagihan" ? (
+          <JudulWali
+            judul="Tagihan"
+            keterangan="Total yang belum dibayar, pembayaran yang sedang diperiksa bendahara, dan riwayat pembayaran."
+          />
+        ) : null}
+
+        {tab === "nilai" ? (
+          <JudulWali judul="Nilai" keterangan={`Nilai ${istilah.materiKecil} yang sudah diterbitkan ${istilah.unit}.`} />
+        ) : null}
+
+        {tab === "tahfidz" ? (
+          <JudulWali judul="Tahfidz" keterangan="Catatan setoran hafalan yang sudah dinilai pembimbing." />
+        ) : null}
+
+        {tab === "tagihan" ? (
           <article
             data-testid="wali-kartu-tagihan"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -690,7 +754,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "tagihan" && menunggu.length > 0 ? (
           <article
             data-testid="wali-kartu-menunggu"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -744,7 +808,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "tagihan" ? (
           <article
             data-testid="wali-kartu-riwayat"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
@@ -809,7 +873,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "nilai" ? (
           <article
             data-testid="wali-kartu-nilai"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -874,7 +938,7 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
         {tab === "tahfidz" ? (
           <article
             data-testid="wali-kartu-tahfidz"
-            className="rounded-2xl border border-black/[0.08] bg-white p-4"
+            className="rounded-[20px] border border-line bg-white p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
@@ -936,7 +1000,8 @@ export default function HalamanWali({ tab, onBayar }: { tab: WaliTab; onBayar: (
           </a>
           .
         </p>
-      </div>
-    </main>
+        </div>
+      </main>
+    </>
   );
 }
