@@ -28,9 +28,20 @@ export function istilahDariJenjang(jenjang?: { slug?: string | null; nama?: stri
 let keadaan: Istilah = ISTILAH_BAWAAN;
 const pendengar = new Set<() => void>();
 
+/** Kosa kata dasar menurut unit pada data sesi. */
+function dasarIstilah(baru?: Istilah | null): Istilah {
+  const unit = String(baru?.unit ?? "").trim().toLowerCase();
+  const sebutan = String(baru?.sebutan ?? "").trim().toLowerCase();
+  if (unit === "kampus" || sebutan === "mahasiswa") return Kampus;
+  if (unit === "madrasah") return istilahMadrasah;
+  return istilahSekolah;
+}
+
 /** Dipanggil halaman unit setelah sesi masuknya terbaca. */
 export function setIstilahUnit(baru?: Istilah | null) {
-  keadaan = baru ?? ISTILAH_BAWAAN;
+  /* Data sesi bisa saja belum memuat kosa kata terbaru (ruang, profil peserta, tingkat),
+     jadi isinya dilengkapi lebih dulu dari kosa kata dasar unit yang sama. */
+  keadaan = baru ? { ...dasarIstilah(baru), ...baru } : ISTILAH_BAWAAN;
   for (const dengar of pendengar) dengar();
 }
 
