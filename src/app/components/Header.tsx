@@ -19,6 +19,10 @@ export default function Header({
   jumlahBelumDibaca,
   onTandai,
   onMunculkanLagi,
+  menu = [],
+  aktif = null,
+  onPilih,
+  onWali,
 }: {
   scrolled: boolean;
   onBeranda: () => void;
@@ -27,6 +31,13 @@ export default function Header({
   jumlahBelumDibaca: number;
   onTandai: (ids: string[]) => void;
   onMunculkanLagi: () => void;
+  /** Menu utama untuk layar lebar (laptop). Di HP menu ini tidak ditampilkan. */
+  menu?: { halaman: string; label: string }[];
+  /** Halaman yang sedang dibuka, untuk menandai menu aktif. */
+  aktif?: string | null;
+  onPilih?: (halaman: string) => void;
+  /** Membuka portal wali dari layar lebar. */
+  onWali?: () => void;
 }) {
   const { identitas } = useProfil();
   const [terbuka, setTerbuka] = useState(false);
@@ -52,21 +63,56 @@ export default function Header({
         scrolled ? "shadow-[0_1px_0_0_rgba(255,255,255,0.08),0_8px_24px_-16px_rgba(0,0,0,0.6)]" : ""
       }`}
     >
-      <div className="mx-auto flex w-full max-w-[620px] items-center gap-3 px-5 py-3">
+      <div className="mx-auto flex w-full max-w-[620px] items-center gap-3 px-5 py-3 lg:max-w-[1160px] lg:gap-6 lg:px-7 lg:py-2.5">
         <button type="button" onClick={onBeranda} aria-label="Beranda" className="shrink-0">
           <img
             src={identitas.logo}
             alt="Logo PC PERSIS Cibatu"
-            className="h-10 w-10 object-contain"
+            className="h-10 w-10 object-contain lg:h-9 lg:w-9"
             draggable={false}
           />
         </button>
 
-        <div className="font-header min-w-0 flex-1 text-center leading-tight">
+        <div className="font-header min-w-0 flex-1 text-center leading-tight lg:flex-none lg:text-left">
           <p className="text-[10px] font-medium tracking-[0.18em] text-gold-300 uppercase">{identitas.pimpinan}</p>
-          <p className="truncate text-[15px] font-semibold text-white">{identitas.nama}</p>
-          <p className="text-[11px] text-white/60">{identitas.wilayah}</p>
+          <p className="truncate text-[15px] font-semibold text-white lg:text-[15.5px]">{identitas.nama}</p>
+          <p className="text-[11px] text-white/60 lg:hidden">{identitas.wilayah}</p>
         </div>
+
+        {/* Layar lebar: menu utama sejajar, menggantikan menu bawah yang hanya ada di HP. */}
+        {menu.length > 0 ? (
+          <nav aria-label="Navigasi utama" className="hidden flex-1 items-center justify-center gap-1 lg:flex">
+            {menu.map((m) => {
+              const ini = aktif === m.halaman;
+              return (
+                <button
+                  key={m.halaman}
+                  type="button"
+                  onClick={() => onPilih?.(m.halaman)}
+                  aria-current={ini ? "page" : undefined}
+                  className={`rounded-full px-3.5 py-2 text-[12.5px] font-semibold whitespace-nowrap transition ${
+                    ini ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </nav>
+        ) : (
+          <div className="hidden flex-1 lg:block" />
+        )}
+
+        {onWali ? (
+          <button
+            type="button"
+            onClick={onWali}
+            className="hidden shrink-0 items-center gap-1.5 rounded-full bg-gold-300 px-3.5 py-2 text-[12px] font-bold text-persis-950 transition hover:bg-gold-200 active:scale-95 lg:inline-flex"
+          >
+            <Icon name="user" className="h-4 w-4" />
+            Portal wali
+          </button>
+        ) : null}
 
         <button
           type="button"
@@ -97,7 +143,7 @@ export default function Header({
             className="fixed inset-0 z-30 cursor-default"
           />
           <div className="fade-in absolute inset-x-0 top-full z-40 max-h-[78vh] overflow-y-auto border-b border-black/5 bg-white shadow-[0_20px_40px_-24px_rgba(0,0,0,0.35)]">
-            <div className="mx-auto w-full max-w-[620px] px-5 py-4">
+            <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] px-5 py-4">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <p className="font-header text-[13px] font-semibold text-ink-900">
                   Notifikasi

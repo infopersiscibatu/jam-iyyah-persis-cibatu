@@ -21,7 +21,7 @@ export default function LayarMuat() {
     >
       {/* Kepala situs: lambang, nama lembaga, dan tombol notifikasi. */}
       <div className="animate-pulse shrink-0 bg-persis-900">
-        <div className="mx-auto flex w-full max-w-[620px] items-center gap-3 px-5 py-3">
+        <div className="mx-auto flex w-full max-w-[620px] lg:max-w-[1160px] items-center gap-3 px-5 py-3">
           <span className="h-10 w-10 shrink-0 rounded-full bg-white/15" />
           <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
             <span className="block h-2 w-24 rounded bg-white/15" />
@@ -33,7 +33,7 @@ export default function LayarMuat() {
       </div>
 
       {/* Isi halaman: sapaan, kartu utama, menu jenjang, kabar, dan galeri. */}
-      <div className="animate-pulse mx-auto w-full max-w-[620px] flex-1 overflow-hidden px-5 pt-4">
+      <div className="animate-pulse mx-auto w-full max-w-[620px] lg:max-w-[1160px] flex-1 overflow-hidden px-5 pt-4">
         <div className="space-y-2">
           <span className="block h-2.5 w-24 rounded bg-black/[0.06]" />
           <span className="block h-3.5 w-44 rounded bg-black/[0.08]" />

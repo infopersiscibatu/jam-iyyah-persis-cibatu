@@ -28,7 +28,7 @@ export default function BottomNav({
     return (
       <nav
         aria-label="Navigasi bawah"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pt-2"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pt-2 lg:hidden"
         style={{ paddingBottom: "max(0.9rem, env(safe-area-inset-bottom))" }}
       >
         <ul className="pointer-events-auto flex w-full max-w-[430px] items-center justify-between gap-1 rounded-[26px] border border-line bg-white/95 px-3 py-3 max-[359px]:gap-0.5 max-[359px]:px-1.5 max-[359px]:py-2 shadow-[0_22px_44px_-18px_rgba(7,41,26,0.45)] backdrop-blur-md">
@@ -71,7 +71,7 @@ export default function BottomNav({
   return (
     <nav
       aria-label="Navigasi bawah"
-      className="fixed bottom-0 left-0 z-40 w-full border-t border-black/5 bg-white/95 backdrop-blur"
+      className="fixed bottom-0 left-0 z-40 w-full border-t border-black/5 bg-white/95 backdrop-blur lg:hidden"
     >
       <ul
         className="mx-auto grid w-full max-w-[620px] px-2 pt-1.5"
@@ -132,7 +132,7 @@ export function BottomNavWali({
   return (
     <nav
       aria-label="Navigasi portal wali"
-      className="fixed bottom-0 left-0 z-40 w-full border-t border-black/5 bg-white/95 backdrop-blur"
+      className="fixed bottom-0 left-0 z-40 w-full border-t border-black/5 bg-white/95 backdrop-blur lg:hidden"
     >
       <ul
         className="mx-auto grid w-full max-w-[620px] grid-cols-5 px-2 pt-1.5"

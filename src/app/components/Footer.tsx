@@ -9,7 +9,7 @@ export default function Footer() {
   return (
     <footer id="kontak" className="bg-persis-900 text-white">
       <div
-        className="mx-auto w-full max-w-[620px] px-4 pt-8"
+        className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] px-4 pt-8"
         style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
       >
         <div className="flex flex-col items-center text-center">
@@ -21,7 +21,7 @@ export default function Footer() {
           </p>
         </div>
 
-        <div className="mt-6 space-y-2.5 text-[11.5px] leading-relaxed text-white/70">
+        <div className="mt-6 space-y-2.5 text-[11.5px] leading-relaxed text-white/70 lg:mx-auto lg:max-w-[760px]">
           <p className="flex gap-2.5">
             <Icon name="map-pin" className="mt-0.5 h-[15px] w-[15px] shrink-0 text-gold-400" />
             <span className="text-justify">{identitas.alamat}</span>
