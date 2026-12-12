@@ -408,10 +408,43 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
 
+      const siswa = await satu(
+        "select s.id, s.nama, s.pendaftar_id from santri s where s.id = $1 and s.unit_id = $2",
+        [req.params.id, sesi.unit_id],
+      );
+      if (!siswa) return res.status(404).json({ pesan: "Siswa tidak ditemukan pada sekolah ini." });
+
       const hasil = await tanya("delete from santri where id = $1 and unit_id = $2", [req.params.id, sesi.unit_id]);
       if (hasil.rowCount === 0) return res.status(404).json({ pesan: "Siswa tidak ditemukan pada sekolah ini." });
 
-      res.json({ ok: true, ringkasan: await hitungSiswa(sesi.unit_id) });
+      /*
+       * Peserta yang berasal dari SPMB: pendaftarannya tidak dibiarkan berstatus
+       * "diverifikasi/diterima" setelah data siswanya dihapus. Kalau dibiarkan,
+       * dashboard Admin SPMB terus menghitung pendaftar yang sebenarnya sudah tidak
+       * ada, dan datanya bisa hidup lagi tanpa sengaja. Pendaftarannya ditandai batal
+       * supaya riwayatnya tetap terbaca di daftar pendaftar.
+       */
+      let pendaftaranDibatalkan = false;
+      if (siswa.pendaftar_id) {
+        const hasilPendaftar = await tanya(
+          `update spmb_pendaftar
+              set status = 'batal',
+                  catatan = trim(both ' · ' from coalesce(catatan, '') || ' · Data siswa dihapus dari Admin Sekolah'),
+                  diperbarui = now()
+            where id = $1 and unit_id = $2 and status in ('diverifikasi', 'diterima')`,
+          [siswa.pendaftar_id, sesi.unit_id],
+        );
+        pendaftaranDibatalkan = (hasilPendaftar.rowCount ?? 0) > 0;
+      }
+
+      res.json({
+        ok: true,
+        pendaftaranDibatalkan,
+        pesan: pendaftaranDibatalkan
+          ? `${siswa.nama} dihapus, dan pendaftaran SPMB-nya ditandai batal supaya tidak terhitung lagi di dashboard SPMB.`
+          : `${siswa.nama} dihapus dari daftar.`,
+        ringkasan: await hitungSiswa(sesi.unit_id),
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -543,15 +576,30 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     }
   });
 
+  /**
+   * Hapus satu nama dari daftar alumni.
+   *
+   * Daftar alumni diselaraskan otomatis dengan data siswa setiap kali dibuka, jadi
+   * baris yang benar-benar dihapus akan langsung muncul lagi. Karena itu barisnya
+   * dinonaktifkan, bukan dihapus: namanya hilang dari daftar dan dari statistik, dan
+   * penyelarasan otomatis tidak memasukkannya kembali.
+   */
   app.delete("/api/unit/sekolah/alumni/:id", async (req, res) => {
     try {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
 
-      const hasil = await tanya("delete from alumni where id = $1 and unit_id = $2", [req.params.id, sesi.unit_id]);
+      const hasil = await tanya(
+        "update alumni set aktif = false, diperbarui = now() where id = $1 and unit_id = $2 and aktif",
+        [req.params.id, sesi.unit_id],
+      );
       if (hasil.rowCount === 0) return res.status(404).json({ pesan: "Alumni tidak ditemukan pada sekolah ini." });
 
-      res.json({ ok: true, total: await hitungAlumni(sesi.unit_id) });
+      res.json({
+        ok: true,
+        total: await hitungAlumni(sesi.unit_id),
+        pesan: "Nama dihapus dari daftar alumni dan tidak akan muncul kembali otomatis.",
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }

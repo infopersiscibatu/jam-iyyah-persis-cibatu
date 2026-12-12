@@ -463,18 +463,67 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
     }
   });
 
+  /**
+   * Hapus kategori beserta tagihannya.
+   *
+   * Sebelumnya kategori dihapus sendirian, sedangkan tagihannya tetap tersimpan —
+   * akibatnya kategori yang "sudah dihapus" masih muncul sebagai baris tunggakan di
+   * dashboard dan sebagai pilihan jenis di popup tagihan peserta. Sekarang
+   * penghapusan kategori ikut menghapus tagihan yang memakainya, sehingga angkanya
+   * langsung bersih. Riwayat pembayaran yang sudah tercatat tidak dihapus: baris
+   * pembayaran menyimpan label tagihannya sendiri, hanya kaitannya yang dilepas.
+   * Pembayaran yang masih menunggu verifikasi untuk tagihan itu dibatalkan lebih
+   * dahulu agar tidak tertinggal di antrean dashboard.
+   */
   app.delete("/api/unit/tata-usaha/kategori/:id", async (req, res) => {
     try {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
 
-      const hasil = await tanya("delete from kategori_tagihan where id = $1 and unit_id = $2", [
+      const kategori = await satu("select id, nama from kategori_tagihan where id = $1 and unit_id = $2", [
         req.params.id,
         sesi.unit_id,
       ]);
-      if (hasil.rowCount === 0) return res.status(404).json({ pesan: "Kategori tidak ditemukan pada sekolah ini." });
+      if (!kategori) return res.status(404).json({ pesan: "Kategori tidak ditemukan pada sekolah ini." });
 
-      res.json({ ok: true, kategori: (await ambilKategori(sesi.unit_id)).map(barisKategori) });
+      const dibatalkan = await tanya(
+        `update pembayaran p
+            set status = 'ditolak',
+                catatan = trim(both ' · ' from coalesce(p.catatan, '') || ' · Kategori tagihan dihapus petugas'),
+                diperbarui = now()
+           from tagihan t
+           join santri s on s.id = t.santri_id
+          where p.tagihan_id = t.id
+            and p.status = 'menunggu'
+            and s.unit_id = $1
+            and (t.kategori_id = $2 or lower(trim(t.jenis)) = lower($3))`,
+        [sesi.unit_id, kategori.id, kategori.nama],
+      );
+
+      const dihapus = await tanya(
+        `delete from tagihan t
+           using santri s
+          where s.id = t.santri_id
+            and s.unit_id = $1
+            and (t.kategori_id = $2 or lower(trim(t.jenis)) = lower($3))`,
+        [sesi.unit_id, kategori.id, kategori.nama],
+      );
+
+      await tanya("delete from kategori_tagihan where id = $1 and unit_id = $2", [kategori.id, sesi.unit_id]);
+
+      const jumlahTagihan = dihapus.rowCount ?? 0;
+      const jumlahPembayaran = dibatalkan.rowCount ?? 0;
+      res.json({
+        ok: true,
+        dihapusTagihan: jumlahTagihan,
+        dibatalkanPembayaran: jumlahPembayaran,
+        pesan:
+          `Kategori ${kategori.nama} dihapus` +
+          (jumlahTagihan > 0 ? `, termasuk ${jumlahTagihan} tagihannya` : "") +
+          (jumlahPembayaran > 0 ? ` dan ${jumlahPembayaran} pembayaran yang menunggu verifikasi dibatalkan` : "") +
+          ". Riwayat pembayaran yang sudah tercatat tetap tersimpan.",
+        kategori: (await ambilKategori(sesi.unit_id)).map(barisKategori),
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -795,15 +844,50 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
 
-      const hasil = await tanya(
-        `delete from tagihan t
-           using santri s
-          where t.id = $1 and s.id = t.santri_id and s.unit_id = $2`,
+      /*
+       * Data tagihan dibaca lebih dahulu: peserta, kategori, dan periodenya dipakai
+       * untuk mencatat penghapusan. Catatan itu mencegah tagihan bulanan yang sama
+       * dibuat ulang otomatis pada pembukaan halaman berikutnya — tanpa itu, tagihan
+       * yang sudah dihapus tetap "nempel" di dashboard seolah tidak pernah dihapus.
+       */
+      const tagihan = await satu(
+        `select t.id, t.santri_id, t.kategori_id, t.periode
+           from tagihan t
+           join santri s on s.id = t.santri_id
+          where t.id = $1 and s.unit_id = $2`,
         [req.params.id, sesi.unit_id],
       );
+      if (!tagihan) return res.status(404).json({ pesan: "Tagihan tidak ditemukan pada sekolah ini." });
+
+      /* Pembayaran yang masih menunggu verifikasi ikut dibatalkan supaya tidak
+         menggantung di antrean dashboard untuk tagihan yang sudah tidak ada. */
+      const dibatalkan = await tanya(
+        `update pembayaran
+            set status = 'ditolak',
+                catatan = trim(both ' · ' from coalesce(catatan, '') || ' · Tagihan dihapus petugas'),
+                diperbarui = now()
+          where tagihan_id = $1 and status = 'menunggu'`,
+        [tagihan.id],
+      );
+
+      const hasil = await tanya("delete from tagihan where id = $1", [tagihan.id]);
       if (hasil.rowCount === 0) return res.status(404).json({ pesan: "Tagihan tidak ditemukan pada sekolah ini." });
 
-      res.json({ ok: true });
+      /* Tagihan bulanan otomatis tidak dibuat ulang setelah dihapus petugas. */
+      const dicatat = await tagihanBulanan.catatDihapus(sesi.unit_id, {
+        santriId: tagihan.santri_id,
+        kategoriId: tagihan.kategori_id,
+        periode: tagihan.periode,
+      });
+
+      res.json({
+        ok: true,
+        dicatat,
+        pembayaranDibatalkan: dibatalkan.rowCount ?? 0,
+        pesan: dicatat
+          ? "Tagihan dihapus dan tidak akan dibuat ulang otomatis."
+          : "Tagihan dihapus.",
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -862,6 +946,14 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
           kategori.id,
         ],
       );
+
+      /* Dibuat sendiri oleh petugas: catatan penghapusan untuk periode ini dilepas,
+         supaya tagihan itu kembali diperlakukan seperti tagihan bulanan biasa. */
+      await tagihanBulanan.lupakanDihapus(sesi.unit_id, {
+        santriId: siswa.id,
+        kategoriId: kategori.id,
+        periode,
+      });
 
       const nama = new Date(`${periode}-01T00:00:00`).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
       const notifikasi = await beriTahuWali(siswa.id, (peserta) =>
