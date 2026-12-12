@@ -486,18 +486,28 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
       ]);
       if (!kategori) return res.status(404).json({ pesan: "Kategori tidak ditemukan pada sekolah ini." });
 
-      const dibatalkan = await tanya(
-        `update pembayaran p
-            set status = 'ditolak',
-                catatan = trim(both ' · ' from coalesce(p.catatan, '') || ' · Kategori tagihan dihapus petugas'),
-                diperbarui = now()
-           from tagihan t
-           join santri s on s.id = t.santri_id
+      /* Riwayat pembayaran milik tagihan kategori ini ikut dihapus, supaya angkanya
+         tidak tertinggal di kartu Ringkasan pembayaran dashboard Tata Usaha. */
+      const dibayar = await tanya(
+        `delete from pembayaran p
+           using tagihan t, santri s
           where p.tagihan_id = t.id
-            and p.status = 'menunggu'
+            and s.id = t.santri_id
             and s.unit_id = $1
             and (t.kategori_id = $2 or lower(trim(t.jenis)) = lower($3))`,
         [sesi.unit_id, kategori.id, kategori.nama],
+      );
+
+      /* Sisa pembayaran tanpa tagihan (bekas tagihan yang dihapus pada versi
+         sebelumnya) dibersihkan bila nama jenisnya sama dengan kategori ini. */
+      const sisa = await tanya(
+        `delete from pembayaran p
+           using santri s
+          where s.id = p.santri_id
+            and s.unit_id = $1
+            and p.tagihan_id is null
+            and lower(trim(coalesce(p.label, ''))) = lower($2)`,
+        [sesi.unit_id, kategori.nama],
       );
 
       const dihapus = await tanya(
@@ -512,16 +522,16 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
       await tanya("delete from kategori_tagihan where id = $1 and unit_id = $2", [kategori.id, sesi.unit_id]);
 
       const jumlahTagihan = dihapus.rowCount ?? 0;
-      const jumlahPembayaran = dibatalkan.rowCount ?? 0;
+      const jumlahPembayaran = (dibayar.rowCount ?? 0) + (sisa.rowCount ?? 0);
       res.json({
         ok: true,
         dihapusTagihan: jumlahTagihan,
-        dibatalkanPembayaran: jumlahPembayaran,
+        dihapusPembayaran: jumlahPembayaran,
         pesan:
           `Kategori ${kategori.nama} dihapus` +
           (jumlahTagihan > 0 ? `, termasuk ${jumlahTagihan} tagihannya` : "") +
-          (jumlahPembayaran > 0 ? ` dan ${jumlahPembayaran} pembayaran yang menunggu verifikasi dibatalkan` : "") +
-          ". Riwayat pembayaran yang sudah tercatat tetap tersimpan.",
+          (jumlahPembayaran > 0 ? ` dan ${jumlahPembayaran} riwayat pembayarannya` : "") +
+          ". Angkanya langsung hilang dari dashboard.",
         kategori: (await ambilKategori(sesi.unit_id)).map(barisKategori),
       });
     } catch (e) {
@@ -851,7 +861,7 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
        * yang sudah dihapus tetap "nempel" di dashboard seolah tidak pernah dihapus.
        */
       const tagihan = await satu(
-        `select t.id, t.santri_id, t.kategori_id, t.periode
+        `select t.id, t.santri_id, t.kategori_id, t.periode, t.label
            from tagihan t
            join santri s on s.id = t.santri_id
           where t.id = $1 and s.unit_id = $2`,
@@ -859,16 +869,31 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
       );
       if (!tagihan) return res.status(404).json({ pesan: "Tagihan tidak ditemukan pada sekolah ini." });
 
-      /* Pembayaran yang masih menunggu verifikasi ikut dibatalkan supaya tidak
-         menggantung di antrean dashboard untuk tagihan yang sudah tidak ada. */
-      const dibatalkan = await tanya(
-        `update pembayaran
-            set status = 'ditolak',
-                catatan = trim(both ' · ' from coalesce(catatan, '') || ' · Tagihan dihapus petugas'),
-                diperbarui = now()
-          where tagihan_id = $1 and status = 'menunggu'`,
-        [tagihan.id],
-      );
+      /*
+       * Seluruh pembayaran tagihan ini ikut dihapus — bukan hanya yang menunggu
+       * verifikasi. Kalau tidak, riwayatnya tetap tersimpan dan terus terhitung di
+       * kartu "Ringkasan pembayaran" pada dashboard Tata Usaha meskipun tagihannya
+       * sudah tidak ada.
+       */
+      const dibayar = await tanya("delete from pembayaran where tagihan_id = $1", [tagihan.id]);
+
+      /*
+       * Sisa pembayaran yang tidak lagi menempel pada tagihan mana pun — bekas
+       * tagihan yang dihapus pada versi sebelumnya — dibersihkan bila nama
+       * tagihannya sama, supaya tidak ada riwayat lama yang tertinggal.
+       */
+      const label = String(tagihan.label ?? "").trim();
+      const sisa = label
+        ? await tanya(
+            `delete from pembayaran p
+               using santri s
+              where s.id = p.santri_id and s.unit_id = $1
+                and p.tagihan_id is null
+                and p.santri_id = $2
+                and lower(trim(coalesce(p.label, ''))) = lower(trim($3))`,
+            [sesi.unit_id, tagihan.santri_id, label],
+          )
+        : { rowCount: 0 };
 
       const hasil = await tanya("delete from tagihan where id = $1", [tagihan.id]);
       if (hasil.rowCount === 0) return res.status(404).json({ pesan: "Tagihan tidak ditemukan pada sekolah ini." });
@@ -880,13 +905,17 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
         periode: tagihan.periode,
       });
 
+      const jumlahPembayaran = (dibayar.rowCount ?? 0) + (sisa.rowCount ?? 0);
+
       res.json({
         ok: true,
         dicatat,
-        pembayaranDibatalkan: dibatalkan.rowCount ?? 0,
-        pesan: dicatat
-          ? "Tagihan dihapus dan tidak akan dibuat ulang otomatis."
-          : "Tagihan dihapus.",
+        pembayaranDihapus: jumlahPembayaran,
+        pesan:
+          "Tagihan dihapus" +
+          (jumlahPembayaran > 0 ? ` beserta ${jumlahPembayaran} riwayat pembayarannya` : "") +
+          (dicatat ? " dan tidak akan dibuat ulang otomatis" : "") +
+          ". Angkanya langsung hilang dari ringkasan pembayaran.",
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
@@ -1161,6 +1190,46 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
           lunasTerakhir: santri.lunas_terakhir ? new Date(santri.lunas_terakhir).toISOString() : null,
         },
         riwayat: riwayat[0] ?? null,
+      });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
+  /**
+   * Hapus seluruh riwayat pembayaran satu peserta didik.
+   *
+   * Dipakai untuk membersihkan pembayaran yang sudah tidak punya tagihan — misalnya
+   * sisa tagihan yang dihapus pada versi sebelumnya — supaya angkanya tidak lagi
+   * terhitung di kartu "Ringkasan pembayaran" pada dashboard Tata Usaha.
+   */
+  app.delete("/api/unit/tata-usaha/pembayaran/santri/:id", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+
+      const siswa = await satu("select id, nama from santri where id = $1 and unit_id = $2", [
+        req.params.id,
+        sesi.unit_id,
+      ]);
+      if (!siswa) return res.status(404).json({ pesan: "Peserta ini tidak ditemukan pada unit tersebut." });
+
+      const hasil = await tanya("delete from pembayaran where santri_id = $1", [siswa.id]);
+
+      /* Tagihan yang tadinya menunggu verifikasi kembali menjadi belum dibayar. */
+      await tanya(
+        "update tagihan set status = 'belum', diperbarui = now() where santri_id = $1 and status = 'menunggu'",
+        [siswa.id],
+      );
+
+      const jumlah = hasil.rowCount ?? 0;
+      res.json({
+        ok: true,
+        dihapus: jumlah,
+        pesan:
+          jumlah > 0
+            ? `Riwayat pembayaran ${siswa.nama} dihapus (${jumlah} pembayaran). Angkanya langsung hilang dari ringkasan pembayaran.`
+            : `Tidak ada riwayat pembayaran yang tercatat untuk ${siswa.nama}.`,
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
