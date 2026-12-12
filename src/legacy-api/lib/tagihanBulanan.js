@@ -33,6 +33,79 @@ const __ekspor = function bantuanTagihanBulanan(tanya, push) {
   /* Waktu pembuatan terakhir per unit agar kueri ini tidak dijalankan berulang kali. */
   const terakhir = new Map();
 
+  /* ------------------ tagihan bulanan yang sengaja dihapus petugas ------------------ */
+  /*
+   * Tagihan bulanan dibuat ulang setiap kali daftar tagihan atau Dashboard dibuka.
+   * Tanpa catatan, tagihan yang baru saja dihapus akan muncul lagi pada pembukaan
+   * berikutnya — seolah penghapusan tidak pernah terjadi, dan angkanya tetap
+   * "nempel" di dashboard. Karena itu setiap tagihan bulanan yang dihapus dicatat
+   * (peserta + kategori + periode), dan pembuatan otomatis melewati catatan itu.
+   *
+   * Catatan disimpan pada tabel `pengaturan` (tanpa kolom baru), dipisah per unit,
+   * dan menghapus dirinya sendiri setelah 400 hari supaya tidak menumpuk.
+   */
+  const KUNCI_DIHAPUS = (unitId) => `tagihan-dihapus-${unitId}`;
+  const UMUR_CATATAN_MS = 400 * 24 * 60 * 60 * 1000;
+
+  /** Kunci catatan: satu kombinasi peserta + kategori + periode. */
+  const kunciDihapus = ({ santriId, kategoriId, periode } = {}) =>
+    santriId && kategoriId && periode ? `${santriId}|${kategoriId}|${periode}` : null;
+
+  async function bacaCatatan(unitId) {
+    const { rows } = await tanya("select nilai from pengaturan where kunci = $1", [KUNCI_DIHAPUS(unitId)]);
+    const isi = rows[0] ? rows[0].nilai : null;
+    return isi && typeof isi === "object" && !Array.isArray(isi) ? { ...isi } : {};
+  }
+
+  async function simpanCatatan(unitId, isi) {
+    await tanya(
+      `insert into pengaturan (kunci, nilai, kelompok, keterangan)
+       values ($1, $2::jsonb, 'sistem', 'Tagihan bulanan yang dihapus petugas; tidak dibuat ulang otomatis')
+       on conflict (kunci) do update set nilai = excluded.nilai, diperbarui = now()`,
+      [KUNCI_DIHAPUS(unitId), JSON.stringify(isi)],
+    );
+  }
+
+  /** Daftar kunci tagihan yang tidak boleh dibuat ulang (catatan lama dibuang). */
+  async function daftarDihapus(unitId) {
+    const isi = await bacaCatatan(unitId);
+    const batas = Date.now() - UMUR_CATATAN_MS;
+    const kunci = [];
+    let berubah = false;
+    for (const [k, waktu] of Object.entries(isi)) {
+      const t = Date.parse(String(waktu));
+      if (Number.isFinite(t) && t < batas) {
+        delete isi[k];
+        berubah = true;
+        continue;
+      }
+      kunci.push(k);
+    }
+    if (berubah) await simpanCatatan(unitId, isi);
+    return kunci;
+  }
+
+  /** Catat tagihan yang dihapus petugas supaya tidak dibuat ulang otomatis. */
+  async function catatDihapus(unitId, tagihan) {
+    const kunci = kunciDihapus(tagihan);
+    if (!kunci) return false;
+    const isi = await bacaCatatan(unitId);
+    isi[kunci] = new Date().toISOString();
+    await simpanCatatan(unitId, isi);
+    return true;
+  }
+
+  /** Hapus catatan: dipakai bila petugas membuat sendiri tagihan periode itu lagi. */
+  async function lupakanDihapus(unitId, tagihan) {
+    const kunci = kunciDihapus(tagihan);
+    if (!kunci) return false;
+    const isi = await bacaCatatan(unitId);
+    if (!(kunci in isi)) return false;
+    delete isi[kunci];
+    await simpanCatatan(unitId, isi);
+    return true;
+  }
+
   /**
    * Membuat tagihan bulan berjalan untuk setiap kategori bulanan yang punya tanggal
    * jatuh tempo: satu tagihan per peserta aktif yang belum punya tagihan kategori itu
@@ -62,6 +135,8 @@ const __ekspor = function bantuanTagihanBulanan(tanya, push) {
 
     const tahun = await tanya("select id from tahun_ajaran where aktif order by mulai desc nulls last limit 1");
     const tahunId = tahun.rows[0]?.id ?? null;
+    /* Tagihan yang pernah dihapus petugas tidak dibuat ulang. */
+    const dihapus = await daftarDihapus(unitId);
     const baris = [];
 
     for (const k of kategori) {
@@ -76,8 +151,9 @@ const __ekspor = function bantuanTagihanBulanan(tanya, push) {
               select 1 from tagihan t
                where t.santri_id = s.id and t.kategori_id = $1 and t.periode = $5
             )
+            and not (concat(s.id, '|', $1, '|', $5) = any($8::text[]))
          returning id, santri_id, label, jumlah, jatuh_tempo, periode`,
-        [k.id, k.nama, k.nominal, tempo, periode, tahunId, unitId],
+        [k.id, k.nama, k.nominal, tempo, periode, tahunId, unitId, dihapus],
       );
       baris.push(...hasil.rows);
     }
@@ -129,7 +205,16 @@ const __ekspor = function bantuanTagihanBulanan(tanya, push) {
     return push.kerjakanAntrean({ unitId, batas: 40, waktuMs: 15000, ...opsi });
   }
 
-  return { pastikan, antreNotifikasi, kerjakanAntrean, periodeSekarang, tanggalTempo };
+  return {
+    pastikan,
+    antreNotifikasi,
+    kerjakanAntrean,
+    periodeSekarang,
+    tanggalTempo,
+    daftarDihapus,
+    catatDihapus,
+    lupakanDihapus,
+  };
 };
 
 export default __ekspor;
