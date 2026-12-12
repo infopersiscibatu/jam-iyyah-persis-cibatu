@@ -126,7 +126,15 @@ export const ubahKategori = (id: string, isian: IsianKategori & { aktif: boolean
   });
 
 export const hapusKategori = (id: string) =>
-  mintaUnit<{ ok: boolean; kategori: KategoriTagihan[] }>(`/api/unit/tata-usaha/kategori/${encodeURIComponent(id)}`, {
+  mintaUnit<{
+    ok: boolean;
+    kategori: KategoriTagihan[];
+    /** Tagihan yang ikut terhapus bersama kategorinya. */
+    dihapusTagihan: number;
+    /** Pembayaran menunggu verifikasi yang dibatalkan karena tagihannya dihapus. */
+    dibatalkanPembayaran: number;
+    pesan: string;
+  }>(`/api/unit/tata-usaha/kategori/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 
@@ -280,7 +288,10 @@ export const ubahTagihan = (id: string, isian: { jumlah: string; jatuhTempo: str
   });
 
 export const hapusTagihan = (id: string) =>
-  mintaUnit<{ ok: boolean }>(`/api/unit/tata-usaha/tagihan/${encodeURIComponent(id)}`, { method: "DELETE" });
+  mintaUnit<{ ok: boolean; dicatat: boolean; pembayaranDibatalkan: number; pesan: string }>(
+    `/api/unit/tata-usaha/tagihan/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
 
 /* ------------------------------- menu pembayaran ------------------------------- */
 

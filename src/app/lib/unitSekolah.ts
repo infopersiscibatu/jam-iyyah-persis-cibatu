@@ -133,9 +133,10 @@ export const ubahSiswa = (id: string, isian: IsianSiswa) =>
   });
 
 export const hapusSiswa = (id: string) =>
-  mintaUnit<{ ok: boolean; ringkasan: RingkasanSiswa }>(`/api/unit/sekolah/siswa/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+  mintaUnit<{ ok: boolean; ringkasan: RingkasanSiswa; pendaftaranDibatalkan: boolean; pesan: string }>(
+    `/api/unit/sekolah/siswa/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
 
 export type AlumniUnit = {
   id: string;
@@ -184,7 +185,7 @@ export const ubahAlumni = (id: string, isian: IsianAlumni) =>
   });
 
 export const hapusAlumni = (id: string) =>
-  mintaUnit<{ ok: boolean; total: number }>(`/api/unit/sekolah/alumni/${encodeURIComponent(id)}`, {
+  mintaUnit<{ ok: boolean; total: number; pesan: string }>(`/api/unit/sekolah/alumni/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 
