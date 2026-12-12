@@ -14,6 +14,7 @@ import {
   type RatingAplikasi,
   type ScreenshotAplikasi,
 } from "../lib/aplikasi";
+import { KerangkaDaftar } from "../components/Kerangka";
 
 /**
  * Halaman pengunjung "Download Aplikasi" — daftar aplikasi Android lembaga
@@ -293,9 +294,7 @@ export function HalamanAplikasi({ sasaran }: { sasaran?: string | null }) {
             </p>
           </div>
         ) : (
-          <p className="mt-4 rounded-2xl border border-dashed border-black/[0.14] bg-white p-5 text-[11px] text-ink-500">
-            Memuat aplikasi…
-          </p>
+          <KerangkaDaftar baris={3} className="mt-4" />
         )}
       </div>
     );
@@ -380,9 +379,7 @@ function RinciAplikasi({ id, awal }: { id: string; awal?: AplikasiItem }) {
   if (!app) {
     return (
       <div className="px-4 pt-3">
-        <p className="mt-4 rounded-2xl border border-dashed border-black/[0.14] bg-white p-5 text-[11px] text-ink-500">
-          Memuat aplikasi…
-        </p>
+        <KerangkaDaftar baris={3} className="mt-4" />
       </div>
     );
   }

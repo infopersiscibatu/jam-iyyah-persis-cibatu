@@ -54,7 +54,7 @@ export default function HalamanArtikel({ onBuka }: { onBuka: (slug: string) => v
 
   return (
     <main data-testid="artikel-page">
-      <section aria-label="Gambar artikel" className="relative h-[208px] w-full">
+      <section aria-label="Gambar artikel" className="relative h-[208px] w-full lg:h-[300px]">
         <img
           src={data.gambar.url}
           alt={data.gambar.alt}
@@ -71,7 +71,7 @@ export default function HalamanArtikel({ onBuka }: { onBuka: (slug: string) => v
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] pb-7">
         <section aria-label="Pengantar artikel" className="px-5 pt-6">
           <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{data.halaman.pengantar}</p>
         </section>
@@ -163,7 +163,7 @@ export default function HalamanArtikel({ onBuka }: { onBuka: (slug: string) => v
                 : "Belum ada artikel lain pada kategori ini. Silakan pilih kategori lain atau buka artikel utama di atas."}
             </p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {daftar.map((a) => (
                 <li key={a.id}>
                   <KartuBerita item={keKartu(a)} onOpen={() => onBuka(a.slug)} />

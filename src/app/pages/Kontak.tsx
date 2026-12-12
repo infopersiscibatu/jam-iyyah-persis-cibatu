@@ -60,7 +60,7 @@ export function HalamanKontak() {
 
   return (
     <main data-testid="kontak-page">
-      <section aria-label="Gambar kontak" className="relative h-[208px] w-full">
+      <section aria-label="Gambar kontak" className="relative h-[208px] w-full lg:h-[300px]">
         <img
           src={kontak.halaman.gambarUrl}
           alt={kontak.halaman.gambarAlt}
@@ -77,7 +77,7 @@ export function HalamanKontak() {
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[860px] pb-7">
         <section aria-label="Pengantar kontak" className="px-5 pt-6">
           <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{kontak.halaman.pengantar}</p>
         </section>
@@ -131,7 +131,7 @@ export function HalamanKontak() {
             title="Kontak Layanan"
             actionLabel={null}
           />
-          <ul className="space-y-3">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {kontakUnit.map((u) => {
               const wa = u.whatsapp.replace(/\D/g, "").replace(/^0/, "62");
               return (

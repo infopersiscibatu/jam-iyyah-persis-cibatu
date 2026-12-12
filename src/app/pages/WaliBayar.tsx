@@ -12,6 +12,7 @@ import {
   ubahPilihan,
   usePilihan,
 } from "../lib/waliPilihan";
+import { KerangkaBayar } from "../components/Kerangka";
 
 /**
  * Pengiriman setoran pembayaran oleh wali santri.
@@ -172,7 +173,7 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
 
   return (
     <main data-testid="wali-bayar-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto w-full max-w-[620px] px-5 pt-5">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[900px] px-5 pt-5">
         <button
           type="button"
           onClick={onKembali}
@@ -189,18 +190,10 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
           </p>
         ) : null}
 
-        {/* Selama data belum terbaca, tampilkan keterangan memuat — bukan kartu "tidak ada
-            tagihan" yang bisa dikira layar akhir. */}
+        {/* Selama data belum terbaca, tampilkan kerangka isi (skeleton) — bukan kartu
+            "tidak ada tagihan" yang bisa dikira layar akhir. */}
         {!data && !galat ? (
-          <div
-            data-testid="bayar-memuat"
-            className="mt-4 rounded-2xl border border-black/[0.08] border-l-[3px] border-l-gold-500 bg-white p-4"
-          >
-            <p className="text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">Menyiapkan pembayaran</p>
-            <p className="mt-1.5 text-justify text-[12px] leading-relaxed text-ink-600">
-              Rincian tagihan dan cara pembayaran sedang dimuat. Mohon tunggu sebentar.
-            </p>
-          </div>
+          <KerangkaBayar />
         ) : kosong ? (
           <div
             data-testid={belum.length > 0 ? "bayar-pilih-tagihan" : "bayar-tidak-ada-tagihan"}

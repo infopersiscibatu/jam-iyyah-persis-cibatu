@@ -74,7 +74,7 @@ export function HalamanKajian({ sasaran }: { sasaran?: string | null } = {}) {
 
   return (
     <main data-testid="kajian-page">
-      <section aria-label="Gambar kajian" className="relative h-[208px] w-full">
+      <section aria-label="Gambar kajian" className="relative h-[208px] w-full lg:h-[300px]">
         <img
           src={data.gambar.url}
           alt={data.gambar.alt}
@@ -91,8 +91,8 @@ export function HalamanKajian({ sasaran }: { sasaran?: string | null } = {}) {
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
-        <section aria-label="Pengantar kajian" className="px-5 pt-6">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] pb-7 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+        <section aria-label="Pengantar kajian" className="px-5 pt-6 lg:col-span-2">
           <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{data.halaman.pengantar}</p>
         </section>
 

@@ -10,6 +10,7 @@ import { cariProgram, progresProgram, sisaHari, tabDonasi } from "../data/donasi
 import { kirimDonasiKeServer } from "../lib/donasiMenunggu";
 import { useKatalogDonasi, type ProgramLengkap } from "../lib/programDonasi";
 import { rupiah, tanggalKotak, tanggalPanjang, tanggalPendek, tanggalRelatif } from "../lib/format";
+import { KerangkaTeks } from "../components/Kerangka";
 
 const ikon = "h-[18px] w-[18px]";
 
@@ -34,20 +35,15 @@ export function HalamanDonasiDetail({
   /* Katalog masih diambil dari server: jangan tampilkan "tidak ditemukan" lebih dahulu. */
   if (!program && !siap) {
     return (
-      <main data-testid="donasi-detail" className="mx-auto w-full max-w-[620px] px-5 pt-8 pb-8">
-        <div className="rounded-2xl border border-black/[0.08] bg-white p-5 text-center">
-          <h1 className="font-header text-[15px] font-bold text-ink-900">Memuat program donasi…</h1>
-          <p className="mt-1.5 text-justify text-[12px] leading-relaxed text-ink-600">
-            Program, riwayat penyaluran, dan donatur dibaca langsung dari database. Mohon tunggu sebentar.
-          </p>
-        </div>
+      <main data-testid="donasi-detail" className="mx-auto w-full max-w-[620px] lg:max-w-[860px] px-5 pt-8 pb-8">
+        <KerangkaTeks baris={5} className="rounded-2xl border border-black/[0.08] bg-white p-5" />
       </main>
     );
   }
 
   if (!program) {
     return (
-      <main data-testid="donasi-detail" className="mx-auto w-full max-w-[620px] px-5 pt-8 pb-8">
+      <main data-testid="donasi-detail" className="mx-auto w-full max-w-[620px] lg:max-w-[860px] px-5 pt-8 pb-8">
         <div className="rounded-2xl border border-black/[0.08] bg-white p-5 text-center">
           <h1 className="font-header text-[15px] font-bold text-ink-900">Program donasi tidak ditemukan</h1>
           <p className="mt-1.5 text-justify text-[12px] leading-relaxed text-ink-600">
@@ -161,7 +157,7 @@ export function HalamanDonasiDetail({
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[860px] pb-7">
         <section aria-label="Dana terkumpul" className="px-5 pt-5">
           <TombolBagikan konten={{ judul: program.judul, penulis: program.pengelola, ringkasan: program.ringkasan, gambar: program.gambar, jalur: `/#/info/${program.slug}` }} />
           <article data-testid="donasi-dana-terkumpul" className="rounded-2xl border border-black/[0.08] bg-white p-4">
@@ -444,7 +440,7 @@ export function HalamanDonasiDetail({
               eyebrow="Salurkan juga"
               title="Program Lainnya"
             />
-            <ul className="space-y-3">
+            <ul className="grid gap-3 sm:grid-cols-2">
               {lainnya.map((p) => (
                 <li key={p.id}>
                   <KartuProgram program={p} onOpen={onBuka} />

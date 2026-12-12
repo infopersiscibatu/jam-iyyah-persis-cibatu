@@ -9,6 +9,7 @@ import { Icon } from "../components/Icons";
 import type { Artikel } from "../data/content";
 import { artikelLainnya, cariArtikel, hitungDibaca, jumlahBacaJuga, useArtikel } from "../lib/artikel";
 import { tanggalPendek, tanggalRelatif } from "../lib/format";
+import { KerangkaTeks } from "../components/Kerangka";
 
 const ikon = "h-[18px] w-[18px]";
 
@@ -46,10 +47,10 @@ export function HalamanArtikelDetail({
     if (!artikel) {
     if (!data.dariDatabase) {
       return (
-        <main data-testid="artikel-detail-loading" className="mx-auto w-full max-w-[620px] px-5 pt-8 pb-8">
+        <main data-testid="artikel-detail-loading" className="mx-auto w-full max-w-[620px] lg:max-w-[860px] px-5 pt-8 pb-8">
           <div className="flex flex-col items-center justify-center rounded-2xl border border-black/[0.08] bg-white p-10 text-center shadow-xs">
             <div className="h-9 w-9 animate-spin rounded-full border-3 border-persis-100 border-t-persis-900" />
-            <p className="mt-4 font-header text-[14px] font-bold text-ink-900">Memuat artikel...</p>
+            <KerangkaTeks baris={5} className="mt-4" />
             <p className="mt-1 text-[12px] text-ink-500">Mengambil data terbaru dari server</p>
           </div>
         </main>
@@ -57,7 +58,7 @@ export function HalamanArtikelDetail({
     }
 
     return (
-      <main data-testid="artikel-detail" className="mx-auto w-full max-w-[620px] px-5 pt-8 pb-8">
+      <main data-testid="artikel-detail" className="mx-auto w-full max-w-[620px] lg:max-w-[860px] px-5 pt-8 pb-8">
         <div className="rounded-2xl border border-black/[0.08] bg-white p-5 text-center">
           <h1 className="font-header text-[15px] font-bold text-ink-900">Artikel tidak ditemukan</h1>
           <p className="mt-1.5 text-justify text-[12px] leading-relaxed text-ink-600">
@@ -120,7 +121,7 @@ export function HalamanArtikelDetail({
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[860px] pb-7">
         <section aria-label="Ringkasan artikel" className="px-5 pt-5">
           <TombolBagikan
             atas={<TombolSuka jenis="artikel" slug={artikel.slug} judul={artikel.judul} />}
@@ -173,7 +174,7 @@ export function HalamanArtikelDetail({
               title="Artikel Lainnya"
               actionLabel={null}
             />
-            <ul className="space-y-3">
+            <ul className="grid gap-3 sm:grid-cols-2">
               {lainnya.map((a) => (
                 <li key={a.id}>
                   <KartuBerita item={keKartu(a)} onOpen={() => onBuka(a.slug)} />

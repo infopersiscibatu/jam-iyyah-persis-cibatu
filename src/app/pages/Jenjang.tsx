@@ -74,7 +74,7 @@ export function HalamanJenjang({ onBuka }: { onBuka: (slug: string) => void }) {
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] pb-7">
         <section aria-label="Pengantar pendidikan" className="px-5 pt-6">
           <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{halaman.pengantar}</p>
         </section>
@@ -86,7 +86,7 @@ export function HalamanJenjang({ onBuka }: { onBuka: (slug: string) => void }) {
             title="Jenjang Pendidikan"
             actionLabel={null}
           />
-          <ul className="space-y-3">
+          <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {jenjang.map((j) => (
               <li key={j.id}>
                 <button
@@ -158,7 +158,7 @@ export function HalamanJenjangDetail({
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] pb-7">
         <section aria-label={`Sekilas ${j.short}`} className="px-5 pt-6">
           <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{j.intro}</p>
         </section>
@@ -205,7 +205,7 @@ export function HalamanJenjangDetail({
             title={j.istilah.unitKumpulan}
             actionLabel={null}
           />
-          <ul className="space-y-3">
+          <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {daftar.map((u) => (
               <li key={u.id}>
                 <button

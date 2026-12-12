@@ -42,8 +42,8 @@ export function KepalaWali({
   const istilah = useIstilah();
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-persis-900 shadow-[0_1px_0_0_rgba(255,255,255,0.08)]">
-      <div className="mx-auto flex w-full max-w-[620px] items-center gap-2 px-4 py-2.5">
+    <header className="sticky top-0 z-40 w-full bg-persis-900 shadow-[0_1px_0_0_rgba(255,255,255,0.08)] lg:hidden">
+      <div className="mx-auto flex w-full max-w-[620px] lg:max-w-[1160px] items-center gap-2 px-4 py-2.5">
         <img
           src={identitas.logo}
           alt="Logo PC PERSIS Cibatu"

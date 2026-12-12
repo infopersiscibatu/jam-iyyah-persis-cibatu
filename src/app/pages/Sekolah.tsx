@@ -58,7 +58,7 @@ export function HalamanSekolah({
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] pb-7">
         <section aria-label={`Sekilas ${u.nama}`} className="px-5 pt-6">
           <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{sekilas}</p>
         </section>

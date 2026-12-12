@@ -374,7 +374,7 @@ export default function HalamanAdmin({
       <WadahNotifikasi />
       {/* Kepala panel admin: tombol menu di kiri, judul panel di tengah, logo di kanan. */}
       <header data-testid="admin-header" className="sticky top-0 z-30 bg-persis-900 text-white">
-        <div className="mx-auto flex w-full max-w-[620px] items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-[620px] lg:max-w-[1160px] items-center gap-3 px-4 py-3">
           <button
             type="button"
             data-testid="admin-hamburger"
@@ -627,7 +627,7 @@ export default function HalamanAdmin({
         </p>
       </aside>
 
-      <div className="mx-auto w-full max-w-[620px] px-5 pt-2 pb-4">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] px-5 pt-2 pb-4">
         {menu === "dashboard" ? <Dashboard /> : null}
         {menu === "identitas-nama" ? <NamaLembaga /> : null}
         {menu === "identitas-logo" ? <LogoLembaga /> : null}

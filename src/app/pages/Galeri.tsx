@@ -73,7 +73,7 @@ export function HalamanGaleri({ sasaran }: { sasaran?: string | null }) {
 
   return (
     <main data-testid="galeri-page">
-      <section aria-label="Gambar galeri" className="relative h-[208px] w-full">
+      <section aria-label="Gambar galeri" className="relative h-[208px] w-full lg:h-[300px]">
         <img
           src={g.gambar.url}
           alt={g.gambar.alt}
@@ -90,7 +90,7 @@ export function HalamanGaleri({ sasaran }: { sasaran?: string | null }) {
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] pb-7">
         {g.halaman.pengantar ? (
           <section aria-label="Pengantar galeri" className="px-5 pt-5">
             <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{g.halaman.pengantar}</p>
@@ -134,7 +134,7 @@ export function HalamanGaleri({ sasaran }: { sasaran?: string | null }) {
             title={namaAlbum}
             actionLabel={null}
           />
-          <ul className="grid grid-cols-2 gap-2.5">
+          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
             {daftar.map((f, i) => (
               <li key={f.id}>
                 <button

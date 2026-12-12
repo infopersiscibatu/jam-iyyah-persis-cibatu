@@ -141,7 +141,7 @@ export function HalamanSpmb() {
 
   return (
     <main data-testid="ppdb-page">
-      <section aria-label="Gambar SPMB" className="relative h-[208px] w-full">
+      <section aria-label="Gambar SPMB" className="relative h-[208px] w-full lg:h-[300px]">
         <img
           src={spmb.gambar.url}
           alt={spmb.gambar.alt}
@@ -158,7 +158,7 @@ export function HalamanSpmb() {
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] pb-7">
         <section aria-label="Pengantar SPMB" className="px-5 pt-6">
           <p className="text-justify text-[12.5px] leading-relaxed text-ink-600">{halaman.pengantar}</p>
         </section>
@@ -170,7 +170,7 @@ export function HalamanSpmb() {
             title="Gelombang & Kuota"
             actionLabel={null}
           />
-          <ul className="space-y-3">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {spmb.gelombang.map((g) => (
               <li key={g.id}>
                 <article className="card-elev w-full rounded-2xl p-3.5">

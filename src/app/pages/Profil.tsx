@@ -29,7 +29,7 @@ export default function Profil() {
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[620px] pb-7">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[860px] pb-7">
         <section aria-label="Profil singkat" className="px-5 pt-7">
           <JudulSeksi eyebrow="Tentang Kami" title="Profil Singkat" actionLabel={null} />
           <div className="space-y-2.5">

@@ -18,6 +18,7 @@ import {
 import { togolPilihan, ubahPilihan, usePilihan } from "../lib/waliPilihan";
 import { didukungPush, daftarkanPushWali, lepasPushWali, ujiPushWali, statusPushWali } from "../lib/push";
 import { BerandaWali, JudulWali, KepalaWali } from "./WaliRuang";
+import { KerangkaPortal } from "../components/Kerangka";
 
 /**
  * Portal wali santri.
@@ -75,7 +76,7 @@ function MasukWali({ onMasuk }: { onMasuk: (pin: string) => Promise<void> }) {
 
   return (
     <main data-testid="wali-masuk" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-      <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[900px] px-5 pt-8">
         <div className="rounded-2xl border border-black/[0.08] bg-white p-5">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-gold-400/35 bg-cream-100 text-persis-900">
             <Icon name="shield" className="h-6 w-6" />
@@ -270,10 +271,8 @@ export default function HalamanWali({
     return (
       <>
         <KepalaWali />
-        <main data-testid="wali-memuat" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-          <div className="mx-auto w-full max-w-[620px] px-5 pt-8">
-            <p className="text-[12px] text-ink-600">Memuat data portal wali…</p>
-          </div>
+        <main className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
+          <KerangkaPortal />
         </main>
       </>
     );
@@ -424,7 +423,7 @@ export default function HalamanWali({
         onProfil={() => bukaProfil("atas")}
       />
       <main data-testid="wali-page" className="pb-[calc(5.625rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto w-full max-w-[620px] space-y-4 px-5 pt-4">
+        <div className="mx-auto w-full max-w-[620px] lg:max-w-[900px] space-y-4 px-5 pt-4">
         {galat ? (
           <article className="rounded-[20px] border border-line bg-white p-4">
             <p className="text-justify text-[11.5px] leading-relaxed text-rose-700">{galat}</p>

@@ -95,7 +95,7 @@ export default function HalamanUnitSpmb({
         onKeluar={onKeluar}
         onLihatSitus={onLihatSitus}
       />
-      <div className="mx-auto w-full max-w-[620px] px-4 pt-1 pb-4">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] px-4 pt-1 pb-4">
         {menu === "dashboard" ? <DashboardSpmb /> : null}
         {menu === "pendaftar" ? (
           <TabelPendaftar
