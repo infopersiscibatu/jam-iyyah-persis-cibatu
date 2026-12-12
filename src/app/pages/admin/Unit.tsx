@@ -13,6 +13,7 @@ import {
   type Zis,
 } from "../../lib/admin";
 import { bukaHalaman } from "../../lib/navigasi";
+import { KerangkaDaftar, KerangkaKartu } from "../../components/Kerangka";
 
 /**
  * Admin unit per sekolah. Satu sekolah memakai satu PIN untuk masuk ke halaman
@@ -156,7 +157,7 @@ export function AdminUnit() {
         </div>
 
         {memuat ? (
-          <p className="mt-2 text-[11px] text-ink-400">Memuat tabel admin unit…</p>
+          <KerangkaDaftar baris={4} className="mt-2" />
         ) : galat ? (
           <div className="mt-2">
             <p className="text-justify text-[11px] leading-relaxed text-ink-400">{galat}</p>
@@ -357,7 +358,7 @@ export function AdminZis() {
   return (
     <div data-testid="admin-zis">
       {memuat ? (
-        <p className="mt-4 text-[11px] text-ink-400">Memuat pengaturan…</p>
+        <KerangkaKartu baris={3} className="mt-4" />
       ) : galat ? (
         <div className="mt-4 rounded-2xl border border-black/[0.08] bg-white p-4">
           <p className="text-justify text-[11px] leading-relaxed text-ink-400">{galat}</p>

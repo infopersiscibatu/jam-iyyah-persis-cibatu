@@ -9,6 +9,7 @@ import {
   ubahTahunAjaran,
   type TahunAjaran,
 } from "../../lib/admin";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 type Borang = { id?: string; nama: string; semester: string; mulai: string; selesai: string; aktif: boolean };
 const kosong: Borang = { nama: "", semester: "Ganjil", mulai: "", selesai: "", aktif: false };
@@ -125,7 +126,7 @@ export default function DaftarTahunAjaran() {
       )}
 
       <div className="space-y-2">
-        {data === null ? <p className="text-[11px] text-ink-400">Memuat…</p> : null}
+        {data === null ? <KerangkaDaftar baris={3} /> : null}
         {data?.length === 0 ? <p className="text-[11px] text-ink-400">Belum ada tahun ajaran.</p> : null}
         {data?.map((t) => (
           <div

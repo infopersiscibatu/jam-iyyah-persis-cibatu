@@ -4,6 +4,7 @@ import { Pesan, TombolIkon } from "../../components/admin/Form";
 import { beritahu, mintaKonfirmasi } from "../../lib/notifikasiAdmin";
 import { ambilToken } from "../../lib/sesi";
 import { tanggalJam, tanggalRelatif } from "../../lib/format";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Pengelola perangkat notifikasi.
@@ -240,7 +241,7 @@ export function PerangkatNotifikasi() {
         {galat ? <Pesan tipe="galat" teks={galat} /> : null}
 
         {memuat ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat daftar perangkat…</p>
+          <KerangkaDaftar baris={3} className="mt-3" />
         ) : urut.length === 0 ? (
           <p className="mt-3 rounded-xl bg-cream-50 px-3.5 py-3 text-justify text-[11px] leading-relaxed text-ink-400">
             Belum ada HP yang mendaftar. Ajak jamaah menekan tombol Aktifkan notifikasi di situs, atau

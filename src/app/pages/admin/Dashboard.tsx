@@ -198,7 +198,7 @@ export default function Dashboard() {
           judul="Statistik Konten"
           keterangan="Jumlah berita, artikel, pengumuman, dan agenda yang sudah dimuat di situs."
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {kartuKonten.map((k) => (
             <KartuAngka key={k.id} kartu={k} memuat={memuat && !data} />
           ))}
@@ -210,7 +210,7 @@ export default function Dashboard() {
           judul="Statistik Lembaga"
           keterangan="Jumlah sekolah, siswa, mahasiswa, dan alumni yang tercatat pada lembaga."
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {kartuLembaga.map((k) => (
             <KartuAngka key={k.id} kartu={k} memuat={memuat && !data} />
           ))}

@@ -26,6 +26,7 @@ import {
   unggahApk,
   type AplikasiItem,
 } from "../../lib/aplikasi";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Panel admin "Download Aplikasi": mengelola daftar aplikasi Android lembaga —
@@ -137,9 +138,7 @@ export function DaftarAplikasi() {
         {galat ? <Pesan tipe="galat" teks={galat} /> : null}
 
         {memuat ? (
-          <p className="mt-4 rounded-2xl border border-black/[0.08] bg-white p-4 text-[11.5px] text-ink-500">
-            Memuat daftar aplikasi…
-          </p>
+          <KerangkaDaftar baris={3} className="mt-4" />
         ) : daftar.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-black/[0.14] bg-white p-5 text-center">
             <Icon name="newspaper" className="mx-auto h-7 w-7 text-ink-400" />
