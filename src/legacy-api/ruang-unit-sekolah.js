@@ -1218,24 +1218,57 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     nama: r.nama ?? "",
     kode: r.kode ?? "",
     kelompok: r.kelompok ?? "",
+    /** Program studi (jurusan) pemilik mata kuliah; kosong bila jenjang tanpa jurusan. */
+    jurusanId: r.jurusan_id ?? "",
+    jurusan: r.jurusan_nama ?? "",
     aktif: r.aktif !== false,
     jumlahNilai: angka(r.jumlah_nilai),
     jumlahTerbit: angka(r.jumlah_terbit),
   });
 
+  /** Program studi pada jenjang unit ini — pilihan wajib sebelum mata kuliah didata. */
+  const daftarProgramJenjang = async (jenjangId) => {
+    if (!jenjangId) return [];
+    const { rows } = await tanya(
+      "select id, nama from jurusan where jenjang_id = $1 order by urutan nulls last, nama",
+      [jenjangId],
+    );
+    return rows.map((r) => ({ id: r.id, nama: r.nama ?? "" }));
+  };
+
   const daftarMapel = async (unitId, jenjangId) => {
     const { rows } = await tanya(
-      `select m.id, m.nama, m.kode, m.kelompok, m.aktif,
+      `select m.id, m.nama, m.kode, m.kelompok, m.aktif, m.jurusan_id,
+              j.nama as jurusan_nama,
               (select count(*)::int from nilai n join santri s on s.id = n.santri_id
                 where n.mapel_id = m.id and s.unit_id = $1) as jumlah_nilai,
               (select count(*)::int from nilai n join santri s on s.id = n.santri_id
                 where n.mapel_id = m.id and s.unit_id = $1 and n.terbit) as jumlah_terbit
          from mata_pelajaran m
+         left join jurusan j on j.id = m.jurusan_id
         where m.jenjang_id = $2
-        order by m.kelompok nulls last, m.nama`,
+        order by j.urutan nulls last, j.nama nulls last, m.kelompok nulls last, m.nama`,
       [unitId, jenjangId],
     );
     return rows.map(barisMapel);
+  };
+
+  /**
+   * Program studi yang dipilih borang. Pada jenjang yang punya jurusan (MA, kampus),
+   * program wajib dipilih lebih dahulu; jenjang tanpa jurusan (RA, MI, MDT, MTs)
+   * menyimpan mata pelajarannya tanpa program.
+   */
+  const programDipilih = async (jenjangId, nilai) => {
+    const program = await daftarProgramJenjang(jenjangId);
+    if (program.length === 0) return { program, id: null };
+    const dipilih = rapikan(nilai, 60);
+    if (!dipilih) {
+      return { program, id: null, pesan: "Pilih program studi terlebih dahulu sebelum menambah mata kuliah." };
+    }
+    if (!program.some((p) => p.id === dipilih)) {
+      return { program, id: null, pesan: "Program studi yang dipilih bukan milik jenjang ini." };
+    }
+    return { program, id: dipilih };
   };
 
   app.get("/api/unit/sekolah/mapel", async (req, res) => {
@@ -1243,7 +1276,11 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
       const jenjang = await jenjangUnit(sesi.unit_id);
-      res.json({ ok: true, mapel: await daftarMapel(sesi.unit_id, jenjang) });
+      res.json({
+        ok: true,
+        mapel: await daftarMapel(sesi.unit_id, jenjang),
+        jurusan: await daftarProgramJenjang(jenjang),
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -1258,6 +1295,11 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       if (!nama) return res.status(400).json({ pesan: "Nama mata pelajaran belum diisi." });
       const jenjang = await jenjangUnit(sesi.unit_id);
 
+      /* Program studi wajib dipilih lebih dahulu pada jenjang yang punya jurusan. */
+      const program = await programDipilih(jenjang, req.body?.jurusanId);
+      if (program.pesan) return res.status(400).json({ pesan: program.pesan, jurusan: program.program });
+      const namaProgram = program.program.find((p) => p.id === program.id)?.nama ?? null;
+
       const sama = await satu(
         "select id from mata_pelajaran where jenjang_id = $1 and lower(nama) = lower($2)",
         [jenjang, nama],
@@ -1266,16 +1308,26 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       const id = `mp-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       await tanya(
-        `insert into mata_pelajaran (id, nama, kode, jenjang_id, kelompok, aktif)
-         values ($1, $2, $3, $4, $5, true)`,
-        [id, nama, rapikan(req.body?.kode, 20), jenjang, rapikan(req.body?.kelompok, 40)],
+        `insert into mata_pelajaran (id, nama, kode, jenjang_id, jurusan_id, kelompok, aktif)
+         values ($1, $2, $3, $4, $5, $6, true)`,
+        [
+          id,
+          nama,
+          rapikan(req.body?.kode, 20),
+          jenjang,
+          program.id,
+          rapikan(req.body?.kelompok, 40),
+        ],
       );
 
       res.json({
         ok: true,
         id,
         mapel: await daftarMapel(sesi.unit_id, jenjang),
-        pesan: `Mata pelajaran ${nama} ditambahkan dan siap dipakai pada menu Nilai.`,
+        jurusan: program.program,
+        pesan: namaProgram
+          ? `Mata pelajaran ${nama} ditambahkan pada program ${namaProgram}.`
+          : `Mata pelajaran ${nama} ditambahkan dan siap dipakai pada menu Nilai.`,
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
@@ -1300,9 +1352,13 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       );
       if (sama) return res.status(400).json({ pesan: `Mata pelajaran "${nama}" sudah terdaftar.` });
 
+      const program = await programDipilih(jenjang, req.body?.jurusanId);
+      if (program.pesan) return res.status(400).json({ pesan: program.pesan, jurusan: program.program });
+      const namaProgram = program.program.find((p) => p.id === program.id)?.nama ?? null;
+
       await tanya(
         `update mata_pelajaran
-            set nama = $2, kode = $3, kelompok = $4, aktif = $5
+            set nama = $2, kode = $3, kelompok = $4, aktif = $5, jurusan_id = $6
           where id = $1`,
         [
           mapel.id,
@@ -1310,13 +1366,17 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
           rapikan(req.body?.kode, 20),
           rapikan(req.body?.kelompok, 40),
           req.body?.aktif === false ? false : true,
+          program.id,
         ],
       );
 
       res.json({
         ok: true,
         mapel: await daftarMapel(sesi.unit_id, jenjang),
-        pesan: `Mata pelajaran ${nama} diperbarui.`,
+        jurusan: program.program,
+        pesan: namaProgram
+          ? `Mata pelajaran ${nama} diperbarui pada program ${namaProgram}.`
+          : `Mata pelajaran ${nama} diperbarui.`,
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
@@ -1349,6 +1409,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       res.json({
         ok: true,
         mapel: await daftarMapel(sesi.unit_id, jenjang),
+        jurusan: await daftarProgramJenjang(jenjang),
         pesan: `Mata pelajaran ${mapel.nama} dihapus.`,
       });
     } catch (e) {
