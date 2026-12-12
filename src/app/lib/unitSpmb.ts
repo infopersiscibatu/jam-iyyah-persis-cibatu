@@ -145,10 +145,31 @@ export const detailPendaftar = (id: string) =>
 
 /** Ubah status: baru (kembalikan), diverifikasi, diterima, ditolak, atau batal. */
 export const ubahStatusPendaftar = (id: string, status: StatusPendaftar, catatan?: string) =>
-  mintaUnit<{ ok: boolean; status: string; santri: { ditambah: boolean; dicabut: boolean }; ringkasan: RingkasanStatus }>(
-    `/api/unit/spmb/pendaftar/${encodeURIComponent(id)}/status`,
-    { method: "PUT", body: JSON.stringify(catatan === undefined ? { status } : { status, catatan }) },
-  );
+  mintaUnit<{
+    ok: boolean;
+    status: string;
+    /** `tagihan` dan `pembayaran` terisi bila penolakan mencabut data peserta didik. */
+    santri: { ditambah: boolean; dicabut: boolean; tagihan?: number; pembayaran?: number };
+    ringkasan: RingkasanStatus;
+  }>(`/api/unit/spmb/pendaftar/${encodeURIComponent(id)}/status`, {
+    method: "PUT",
+    body: JSON.stringify(catatan === undefined ? { status } : { status, catatan }),
+  });
+
+/**
+ * Hapus data pendaftaran yang ditolak atau dibatalkan, beserta data peserta didik
+ * yang lahir darinya: tagihan dan seluruh riwayat pembayarannya ikut terhapus,
+ * sehingga angkanya hilang dari dashboard SPMB, Sekolah, dan Tata Usaha.
+ */
+export const hapusPendaftar = (id: string) =>
+  mintaUnit<{
+    ok: boolean;
+    dihapus: { santri: number; tagihan: number; pembayaran: number };
+    /** Data peserta didik lain bernama sama yang tidak ikut dihapus. */
+    kembar: { id: string; nama: string }[];
+    ringkasan: RingkasanStatus;
+    pesan: string;
+  }>(`/api/unit/spmb/pendaftar/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** Perbaiki data pendaftar: catatan, telepon, nama wali, alamat. */
 export const simpanDataPendaftar = (
