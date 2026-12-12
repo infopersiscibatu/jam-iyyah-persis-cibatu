@@ -77,7 +77,7 @@ export default function Beranda({
 
   return (
     <>
-      <div className="mx-auto w-full max-w-[620px] px-5 pt-4">
+      <div className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] px-5 pt-4 lg:hidden">
         <BarMerek
           onBeranda={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           onBukaPost={(n) => onInfo(`Detail “${n.judul}” bisa dibuka dari halaman ${n.jenis.toLowerCase()}.`)}
@@ -88,9 +88,13 @@ export default function Beranda({
         />
       </div>
 
-      <main className="mx-auto w-full max-w-[620px] px-5 pt-3">
-        <div className="space-y-6 pb-1">
-          {adaSorotan ? <Sorotan onPilih={onPilihHalaman} /> : null}
+      <main className="mx-auto w-full max-w-[620px] lg:max-w-[1160px] px-5 pt-3 lg:px-7 lg:pt-5">
+        <div className="space-y-6 pb-1 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+          {adaSorotan ? (
+            <div className="lg:col-span-2">
+              <Sorotan onPilih={onPilihHalaman} />
+            </div>
+          ) : null}
 
           {adaStatistik ? <KartuStatistik /> : null}
 
