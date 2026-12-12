@@ -11,6 +11,7 @@ import {
   tambahMapelUnit,
   ubahMapelUnit,
   type MapelUnit,
+  type ProgramMapel,
 } from "../../lib/unitNilai";
 import { KerangkaDaftar } from "../../components/Kerangka";
 
@@ -22,10 +23,11 @@ import { KerangkaDaftar } from "../../components/Kerangka";
  * ini, sehingga nama mata pelajaran selalu seragam. Mata pelajaran yang sudah dipakai
  * pada sebuah nilai tidak dapat dihapus sebelum nilainya dibersihkan.
  */
-export default function MataPelajaran() {
+export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
   const t = useIstilah();
   const judulMenu = t.materiKecil === "mata kuliah" ? "Mata Kuliah" : "Mata Pelajaran";
   const [daftar, setDaftar] = useState<MapelUnit[]>([]);
+  const [program, setProgram] = useState<ProgramMapel[]>([]);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
   const [pesan, setPesan] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export default function MataPelajaran() {
     buka: false,
     sunting: null,
   });
-  const [isian, setIsian] = useState({ nama: "", kode: "", kelompok: "" });
+  const [isian, setIsian] = useState({ nama: "", kode: "", kelompok: "", jurusanId: "" });
   const [sibuk, setSibuk] = useState(false);
 
   const muat = useCallback(async () => {
@@ -43,6 +45,7 @@ export default function MataPelajaran() {
     try {
       const jawab = await daftarMapelUnit();
       setDaftar(jawab.mapel);
+      setProgram(jawab.jurusan ?? []);
     } catch (e) {
       setGalat(e instanceof Error ? e.message : `Daftar ${judulMenu.toLowerCase()} belum bisa dimuat.`);
     } finally {
@@ -60,21 +63,32 @@ export default function MataPelajaran() {
       nama: sunting?.nama ?? "",
       kode: sunting?.kode ?? "",
       kelompok: sunting?.kelompok ?? "",
+      jurusanId: sunting?.jurusanId ?? "",
     });
   };
 
+  /* Pada jenjang yang punya jurusan (MA, kampus), program studi wajib dipilih dulu. */
+  const perluProgram = program.length > 0;
+  const programTerpilih = perluProgram && isian.jurusanId !== "";
+
   const simpan = async () => {
+    if (perluProgram && !programTerpilih) {
+      setGalat("Pilih program studi terlebih dahulu sebelum menambah mata kuliah.");
+      return;
+    }
     if (isian.nama.trim().length < 2) {
-      setGalat("Nama mata pelajaran minimal 2 huruf.");
+      setGalat(`Nama ${t.materiKecil} minimal 2 huruf.`);
       return;
     }
     setSibuk(true);
     setGalat(null);
     try {
+      const kirim = { ...isian, jurusanId: isian.jurusanId || undefined };
       const jawab = borang.sunting
-        ? await ubahMapelUnit(borang.sunting.id, { ...isian, aktif: borang.sunting.aktif })
-        : await tambahMapelUnit(isian);
+        ? await ubahMapelUnit(borang.sunting.id, { ...kirim, aktif: borang.sunting.aktif })
+        : await tambahMapelUnit(kirim);
       setDaftar(jawab.mapel);
+      if (jawab.jurusan) setProgram(jawab.jurusan);
       setPesan(jawab.pesan ?? "Data tersimpan.");
       beritahu("sukses", jawab.pesan ?? "Data tersimpan.");
       setBorang({ buka: false, sunting: null });
@@ -110,7 +124,12 @@ export default function MataPelajaran() {
   const disaring = daftar.filter((m) => {
     const kata = cari.trim().toLowerCase();
     if (!kata) return true;
-    return m.nama.toLowerCase().includes(kata) || (m.kode ?? "").toLowerCase().includes(kata) || (m.kelompok ?? "").toLowerCase().includes(kata);
+    return (
+      m.nama.toLowerCase().includes(kata) ||
+      (m.kode ?? "").toLowerCase().includes(kata) ||
+      (m.kelompok ?? "").toLowerCase().includes(kata) ||
+      (m.jurusan ?? "").toLowerCase().includes(kata)
+    );
   });
 
   return (
@@ -118,7 +137,9 @@ export default function MataPelajaran() {
       <section className="rounded-2xl border border-black/[0.08] bg-white p-4">
         <KepalaKartu
           judul={judulMenu}
-          keterangan={`Daftar ${t.materiKecil} pada jenjang ${t.unit} ini. Isian di menu Nilai mengambil pilihan dari daftar ini, jadi sebaiknya ${t.materiKecil}nya didata lebih dahulu.`}
+          keterangan={`Daftar ${t.materiKecil} pada jenjang ${t.unit} ini${
+            program.length > 0 ? `, dikelompokkan menurut ${t.jurusan.toLowerCase()}` : ""
+          }. Isian di menu Nilai mengambil pilihan dari daftar ini, jadi sebaiknya ${t.materiKecil}nya didata lebih dahulu.`}
           tombol={
             <button
               type="button"
@@ -162,7 +183,7 @@ export default function MataPelajaran() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12px] font-semibold text-ink-900">{m.nama}</span>
                   <span className="mt-0.5 block text-[10.5px] text-persis-900">
-                    {[m.kode ? `Kode ${m.kode}` : "", m.kelompok || "", m.aktif ? "" : "nonaktif"]
+                    {[m.jurusan || "", m.kode ? `Kode ${m.kode}` : "", m.kelompok || "", m.aktif ? "" : "nonaktif"]
                       .filter(Boolean)
                       .join(" · ") || "tanpa kode"}
                   </span>
@@ -198,8 +219,10 @@ export default function MataPelajaran() {
         )}
 
         <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[10.5px] leading-relaxed text-ink-600">
-          {daftar.length} {t.materiKecil} terdaftar pada jenjang ini. Mata pelajaran yang sudah dipakai pada sebuah
-          nilai tidak dapat dihapus — hapus nilai itu lebih dahulu pada menu Nilai.
+          {daftar.length} {t.materiKecil} terdaftar pada jenjang ini
+          {perluProgram ? `, tersebar pada ${program.length} ${t.jurusan.toLowerCase()}` : ""}.{" "}
+          {judulMenu} yang sudah dipakai pada sebuah nilai tidak dapat dihapus — hapus nilai itu lebih dahulu pada
+          menu Nilai.
         </p>
       </section>
 
@@ -207,13 +230,17 @@ export default function MataPelajaran() {
         <Lembar
           testid="mapel-borang"
           judul={borang.sunting ? `Ubah ${borang.sunting.nama}` : `Tambah ${judulMenu}`}
-          keterangan={`${judulMenu} ini langsung tersedia sebagai pilihan pada menu Nilai untuk jenjang ${t.unit} ini.`}
+          keterangan={
+            perluProgram
+              ? `Pilih ${t.jurusan.toLowerCase()} lebih dahulu, lalu isi nama ${t.materiKecil}nya.`
+              : `${judulMenu} ini langsung tersedia sebagai pilihan pada menu Nilai untuk jenjang ${t.unit} ini.`
+          }
           onTutup={() => setBorang({ buka: false, sunting: null })}
           aksi={
             <button
               type="button"
               data-testid="mapel-simpan"
-              disabled={sibuk}
+              disabled={sibuk || (perluProgram && !programTerpilih)}
               onClick={() => void simpan()}
               className="rounded-full bg-persis-900 px-4 py-2.5 text-[11.5px] font-bold text-white disabled:opacity-50"
             >
@@ -222,32 +249,88 @@ export default function MataPelajaran() {
           }
         >
           <div className="space-y-3">
-            <Kolom
-              label={`Nama ${t.materiKecil}`}
-              nilai={isian.nama}
-              testid="mapel-nama"
-              placeholder="mis. Fikih"
-              onUbah={(v) => setIsian((b) => ({ ...b, nama: v }))}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <Kolom
-                label="Kode (opsional)"
-                nilai={isian.kode}
-                testid="mapel-kode"
-                placeholder="mis. FQ-01"
-                onUbah={(v) => setIsian((b) => ({ ...b, kode: v }))}
-              />
-              <Kolom
-                label="Kelompok (opsional)"
-                nilai={isian.kelompok}
-                testid="mapel-kelompok"
-                placeholder="mis. Agama"
-                onUbah={(v) => setIsian((b) => ({ ...b, kelompok: v }))}
-              />
-            </div>
-            <p className="text-justify text-[10px] leading-relaxed text-ink-600">
-              Kelompok dipakai untuk mengurutkan daftar, misalnya Agama, Bahasa, atau Umum.
-            </p>
+            {/* Program studi dipilih lebih dahulu; tanpa itu isian mata kuliah belum terbuka. */}
+            {perluProgram ? (
+              <label className="block">
+                <span className="field-label">Program studi</span>
+                <select
+                  data-testid="mapel-jurusan"
+                  value={isian.jurusanId}
+                  onChange={(e) => setIsian((b) => ({ ...b, jurusanId: e.target.value }))}
+                  className="w-full rounded-xl border border-black/[0.10] bg-white px-3.5 py-2.5 text-[12.5px] text-ink-900 outline-none focus:border-persis-800/40"
+                >
+                  <option value="">— Pilih program studi —</option>
+                  {program.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nama}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-[10px] leading-relaxed text-ink-600">
+                  {programTerpilih
+                    ? `Terpilih: ${program.find((p) => p.id === isian.jurusanId)?.nama ?? ""}`
+                    : `Pilih program studi terlebih dahulu, lalu isian ${t.materiKecil} terbuka.`}
+                </span>
+              </label>
+            ) : null}
+
+            {perluProgram && !programTerpilih ? null : (
+              <>
+                <Kolom
+                  label={`Nama ${t.materiKecil}`}
+                  nilai={isian.nama}
+                  testid="mapel-nama"
+                  placeholder={`mis. ${t.materiKecil === "mata kuliah" ? "Fikih Muamalah" : "Fikih"}`}
+                  maks={80}
+                  onUbah={(v) => setIsian((b) => ({ ...b, nama: v }))}
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Kolom
+                    label="Kode (opsional)"
+                    nilai={isian.kode}
+                    testid="mapel-kode"
+                    placeholder="mis. FQ-01"
+                    maks={20}
+                    onUbah={(v) => setIsian((b) => ({ ...b, kode: v }))}
+                  />
+                  <Kolom
+                    label="Kelompok (opsional)"
+                    nilai={isian.kelompok}
+                    testid="mapel-kelompok"
+                    placeholder="mis. Agama"
+                    maks={40}
+                    onUbah={(v) => setIsian((b) => ({ ...b, kelompok: v }))}
+                  />
+                </div>
+                <p className="text-justify text-[10px] leading-relaxed text-ink-600">
+                  Kelompok dipakai untuk mengurutkan daftar, misalnya Agama, Bahasa, atau Umum.
+                </p>
+              </>
+            )}
+
+            {program.length === 0 && t.unit === "kampus" ? (
+              <div className="rounded-xl bg-cream-100 px-3 py-2">
+                <p className="text-justify text-[10.5px] leading-relaxed text-persis-900">
+                  Belum ada {t.jurusan.toLowerCase()} pada kampus ini.{" "}
+                  {onBukaMenu ? (
+                    <button
+                      type="button"
+                      data-testid="mapel-ke-jurusan"
+                      onClick={() => {
+                        setBorang({ buka: false, sunting: null });
+                        onBukaMenu("jurusan");
+                      }}
+                      className="font-bold underline"
+                    >
+                      Buka menu {t.jurusan}
+                    </button>
+                  ) : (
+                    `Buka menu ${t.jurusan}`
+                  )}{" "}
+                  untuk mendata {t.jurusan.toLowerCase()} lebih dahulu.
+                </p>
+              </div>
+            ) : null}
           </div>
         </Lembar>
       ) : null}
