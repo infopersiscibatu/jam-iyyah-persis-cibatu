@@ -341,7 +341,13 @@ export default function pasangRuteUnitKelas(app, { tanya }) {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
       const periode = /^\d{4}-\d{2}$/.test(String(req.query.periode ?? "")) ? String(req.query.periode) : null;
-      const kelasSaring = namaKelas(req.query.kelas);
+      /*
+       * "__belum__" berarti peserta yang belum punya kelas/semester. Sebelumnya nilai
+       * itu dipakai apa adanya sebagai nama kelas, sehingga pilihannya selalu kosong.
+       */
+      const diminta = String(req.query.kelas ?? "");
+      const tanpaTingkat = diminta === "__belum__";
+      const kelasSaring = tanpaTingkat ? "" : namaKelas(diminta);
 
       const nilai = [sesi.unit_id];
       let kondisi = "s.unit_id = $1";
@@ -349,7 +355,9 @@ export default function pasangRuteUnitKelas(app, { tanya }) {
         nilai.push(periode);
         kondisi += ` and t.periode = $${nilai.length}`;
       }
-      if (kelasSaring) {
+      if (tanpaTingkat) {
+        kondisi += " and coalesce(nullif(trim(s.kelas), ''), '') = ''";
+      } else if (kelasSaring) {
         nilai.push(kelasSaring);
         kondisi += ` and coalesce(nullif(trim(s.kelas), ''), '') = $${nilai.length}`;
       }
@@ -396,7 +404,7 @@ export default function pasangRuteUnitKelas(app, { tanya }) {
       res.json({
         ok: true,
         periode,
-        kelasSaring,
+        kelasSaring: tanpaTingkat ? "__belum__" : kelasSaring,
         periodeAda,
         baris,
         ringkasan: {
