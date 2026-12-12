@@ -132,7 +132,7 @@ export default function HalamanUnitSekolah({
         {menu === "kelas" ? <Kelas /> : null}
         {menu === "nilai" ? <Nilai onBukaMenu={pilihMenu} /> : null}
         {menu === "tahfidz" ? <Tahfidz /> : null}
-        {menu === "mapel" ? <MataPelajaran /> : null}
+        {menu === "mapel" ? <MataPelajaran onBukaMenu={pilihMenu} /> : null}
         {menu === "alumni" ? <TabelAlumni /> : null}
         {menu === "jurusan" ? <Jurusan onBukaMenu={pilihMenu} /> : null}
         {menu === "dosen" ? <Dosen onBukaMenu={pilihMenu} /> : null}
