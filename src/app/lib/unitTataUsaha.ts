@@ -131,8 +131,8 @@ export const hapusKategori = (id: string) =>
     kategori: KategoriTagihan[];
     /** Tagihan yang ikut terhapus bersama kategorinya. */
     dihapusTagihan: number;
-    /** Pembayaran menunggu verifikasi yang dibatalkan karena tagihannya dihapus. */
-    dibatalkanPembayaran: number;
+    /** Riwayat pembayaran yang ikut terhapus bersama tagihannya. */
+    dihapusPembayaran: number;
     pesan: string;
   }>(`/api/unit/tata-usaha/kategori/${encodeURIComponent(id)}`, {
     method: "DELETE",
@@ -288,8 +288,19 @@ export const ubahTagihan = (id: string, isian: { jumlah: string; jatuhTempo: str
   });
 
 export const hapusTagihan = (id: string) =>
-  mintaUnit<{ ok: boolean; dicatat: boolean; pembayaranDibatalkan: number; pesan: string }>(
+  mintaUnit<{ ok: boolean; dicatat: boolean; pembayaranDihapus: number; pesan: string }>(
     `/api/unit/tata-usaha/tagihan/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+
+/**
+ * Hapus seluruh riwayat pembayaran satu peserta didik — dipakai untuk membersihkan
+ * pembayaran yang sudah tidak punya tagihan, supaya angkanya hilang dari kartu
+ * Ringkasan pembayaran di dashboard Tata Usaha.
+ */
+export const hapusRiwayatPembayaran = (santriId: string) =>
+  mintaUnit<{ ok: boolean; dihapus: number; pesan: string }>(
+    `/api/unit/tata-usaha/pembayaran/santri/${encodeURIComponent(santriId)}`,
     { method: "DELETE" },
   );
 
