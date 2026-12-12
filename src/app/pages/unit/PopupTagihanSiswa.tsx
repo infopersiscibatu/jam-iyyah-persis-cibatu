@@ -8,6 +8,7 @@ import {
   buatTagihanBulanan,
   catatPembayaran,
   detailSiswaTagihan,
+  hapusRiwayatPembayaran,
   hapusTagihan,
   ubahTagihan,
   type DetailSiswaTagihan,
@@ -182,7 +183,13 @@ const bersihkanBorang = () => {
   };
 
   const hapus = async (t: TagihanTataUsaha) => {
-    if (!(await mintaKonfirmasi(`Hapus tagihan ${t.label} sebesar ${rupiah(t.jumlah)} milik ${siswa.nama}?`))) return;
+    if (
+      !(await mintaKonfirmasi(
+        `Hapus tagihan ${t.label} sebesar ${rupiah(t.jumlah)} milik ${siswa.nama}? ` +
+          "Riwayat pembayaran yang tercatat untuk tagihan ini ikut dihapus, sehingga angkanya hilang dari ringkasan pembayaran.",
+      ))
+    )
+      return;
     setSibuk(true);
     try {
       const jawab = await hapusTagihan(t.id);
@@ -192,6 +199,32 @@ const bersihkanBorang = () => {
       onBerubah();
     } catch (e) {
       setPesan({ tipe: "galat", teks: e instanceof Error ? e.message : "Tagihan gagal dihapus." });
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  /** Bersihkan seluruh riwayat pembayaran peserta ini (mis. sisa tagihan yang sudah dihapus). */
+  const hapusRiwayat = async () => {
+    const jumlah = (data?.riwayat ?? []).length;
+    if (jumlah === 0) return;
+    if (
+      !(await mintaKonfirmasi(
+        `Hapus seluruh riwayat pembayaran ${siswa.nama} (${jumlah} pembayaran)? ` +
+          "Angkanya akan hilang dari ringkasan pembayaran dan dari portal wali. Tagihannya tidak ikut terhapus.",
+        { judul: "Hapus riwayat pembayaran", nada: "bahaya", labelYa: "Ya, hapus riwayat" },
+      ))
+    )
+      return;
+    setSibuk(true);
+    setPesan(null);
+    try {
+      const jawab = await hapusRiwayatPembayaran(siswa.id);
+      beritahu("sukses", jawab.pesan);
+      await muat();
+      onBerubah();
+    } catch (e) {
+      setPesan({ tipe: "galat", teks: e instanceof Error ? e.message : "Riwayat pembayaran gagal dihapus." });
     } finally {
       setSibuk(false);
     }
@@ -585,7 +618,21 @@ const bersihkanBorang = () => {
           ) : null}
           {/* Riwayat pembayaran siswa */}
           <div data-testid="popup-tagihan-riwayat" className="mt-4 border-t border-black/[0.07] pt-3.5">
-            <p className="text-[9.5px] font-bold tracking-[0.12em] text-ink-400 uppercase">Riwayat pembayaran</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[9.5px] font-bold tracking-[0.12em] text-ink-400 uppercase">Riwayat pembayaran</p>
+              {(data?.riwayat ?? []).length > 0 ? (
+                <button
+                  type="button"
+                  data-testid="popup-riwayat-hapus"
+                  disabled={sibuk}
+                  onClick={() => void hapusRiwayat()}
+                  className="flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[9.5px] font-semibold text-rose-700 disabled:opacity-50"
+                >
+                  <Icon name="trash" className="h-3 w-3" />
+                  Hapus riwayat
+                </button>
+              ) : null}
+            </div>
             {(data?.riwayat ?? []).length === 0 ? (
               <p data-testid="popup-riwayat-kosong" className="mt-2 text-justify text-[10.5px] leading-relaxed text-ink-400">
                 Belum ada pembayaran yang tercatat untuk siswa ini.
