@@ -15,7 +15,7 @@ import {
   tokenWali,
   type DataWali,
 } from "../lib/waliPortal";
-import { togolPilihan, usePilihan } from "../lib/waliPilihan";
+import { togolPilihan, ubahPilihan, usePilihan } from "../lib/waliPilihan";
 import { didukungPush, daftarkanPushWali, lepasPushWali, ujiPushWali, statusPushWali } from "../lib/push";
 import { BerandaWali, JudulWali, KepalaWali } from "./WaliRuang";
 
@@ -405,8 +405,15 @@ export default function HalamanWali({
   const totalBelum = data.ringkasan.belum.nominal;
   const tautanWa = `https://wa.me/${identitas.whatsapp.replace(/\D/g, "").replace(/^0/, "62")}`;
 
-  const belumAdaPilihan = pilihan.length === 0;
   const belumDibayar = belum.filter((t) => t.bulanan).length;
+
+  /* Menekan Bayar — pada satu tagihan atau pada tombol utama — langsung membuka halaman
+     pembayaran. Bila tidak ada yang ditandai, halaman pembayaran memilihkan tagihan yang
+     paling dekat jatuh temponya, jadi rincian bayar langsung tampil. */
+  const bayarTagihan = (id?: string) => {
+    if (id) ubahPilihan([id]);
+    onBayar();
+  };
 
   return (
     <>
@@ -723,6 +730,14 @@ export default function HalamanWali({
                             <span className="mt-0.5 block text-[9.5px] font-semibold tracking-[0.08em] text-gold-700 uppercase">
                               {LABEL_STATUS[t.status] ?? t.status}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => bayarTagihan(t.id)}
+                              data-testid={`wali-bayar-tagihan-${t.id}`}
+                              className="mt-1 rounded-full border border-persis-900/20 bg-white px-2.5 py-1 text-[10px] font-bold text-persis-900 transition active:scale-95"
+                            >
+                              Bayar
+                            </button>
                           </span>
                         </div>
                       </li>
@@ -730,18 +745,17 @@ export default function HalamanWali({
                   })}
                 </ul>
                 <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[11px] leading-relaxed text-ink-600">
-                  Tandai tagihan yang mau dibayar (boleh beberapa sekaligus), lalu tekan Bayar Sekarang. Tagihan berpindah
-                  ke riwayat setelah bendahara memverifikasi pembayaran.
+                  Tandai tagihan yang mau dibayar (boleh beberapa sekaligus), lalu tekan Bayar sekarang. Bila tidak
+                  menandai apa pun, portal langsung memilihkan tagihan yang paling dekat jatuh temponya.
                 </p>
                 <button
                   type="button"
-                  onClick={onBayar}
+                  onClick={() => bayarTagihan()}
                   data-testid="wali-bayar-sekarang"
-                  disabled={belumAdaPilihan}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-persis-900 py-3 text-[12.5px] font-bold text-white transition active:scale-[0.98] disabled:opacity-50"
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-persis-900 py-3 text-[12.5px] font-bold text-white transition active:scale-[0.98]"
                 >
                   <Icon name="wallet" className="h-4 w-4" />
-                  {belumAdaPilihan ? "Pilih tagihan dulu" : `Bayar ${pilihan.length} tagihan`}
+                  {pilihan.length > 0 ? `Bayar ${pilihan.length} tagihan` : "Bayar sekarang"}
                 </button>
               </>
             ) : (

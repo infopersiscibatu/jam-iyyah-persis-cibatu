@@ -1,9 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icons";
 import { rupiah } from "../lib/format";
 import { setIstilahUnit, useIstilah } from "../lib/istilah";
 import { SesiWaliHabis, ambilTagihanWali, kirimSetoran, type DataWali, type MetodeWali } from "../lib/waliPortal";
-import { bersihkanPilihan, pilihSemua, togolPilihan, usePilihan } from "../lib/waliPilihan";
+import {
+  bersihkanPilihan,
+  idTagihanTerdekat,
+  pilihSemua,
+  pilihSatu,
+  togolPilihan,
+  ubahPilihan,
+  usePilihan,
+} from "../lib/waliPilihan";
 
 /**
  * Pengiriman setoran pembayaran oleh wali santri.
@@ -40,6 +48,8 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
     null,
   );
   const [notif, setNotif] = useState(false);
+  /* Tagihan terdekat dipilih otomatis sekali saja, saat halaman pertama kali dibuka. */
+  const pertama = useRef(true);
 
   const muat = async () => {
     try {
@@ -48,6 +58,25 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
       setIstilahUnit(jawab.istilah ?? null);
       setMetode((lama) => lama || jawab.metode[0]?.nama || "Transfer Bank");
       setGalat(null);
+
+      /* Wali yang menekan Bayar tidak perlu memilih tagihan lebih dulu: tagihan yang
+         paling dekat jatuh temponya langsung terpilih supaya rincian pembayaran tampil
+         seketika. Pilihan yang datang dari portal wali tetap dipakai bila masih berlaku. */
+      const belumBayar = (jawab.tagihan ?? []).filter((t) => t.status === "belum");
+      const idBelum = new Set(belumBayar.map((t) => t.id));
+      const dipilihSah = pilihan.filter((id) => idBelum.has(id));
+      if (pertama.current) {
+        pertama.current = false;
+        if (dipilihSah.length > 0) {
+          if (dipilihSah.length !== pilihan.length) ubahPilihan(dipilihSah);
+        } else {
+          const terdekat = idTagihanTerdekat(belumBayar);
+          if (terdekat) pilihSatu(terdekat);
+          else bersihkanPilihan();
+        }
+      } else if (dipilihSah.length !== pilihan.length) {
+        ubahPilihan(dipilihSah);
+      }
     } catch (e) {
       if (e instanceof SesiWaliHabis) {
         setGalat("Sesi portal wali sudah berakhir. Silakan masuk lagi dengan PIN di portal wali.");
@@ -64,6 +93,9 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
   const belum = (data?.tagihan ?? []).filter((t) => t.status === "belum");
   const terpilih = belum.filter((t) => pilihan.includes(t.id));
   const totalTerpilih = terpilih.reduce((t, b) => t + b.jumlah, 0);
+  /* Setoran yang sudah dikirim dan sedang diperiksa bendahara. */
+  const menunggu = data?.menunggu ?? [];
+  const totalMenunggu = menunggu.reduce((t, m) => t + m.jumlah, 0);
   const metodeAktif: MetodeWali | undefined = (data?.metode ?? []).find((m) => m.nama === metode) ?? data?.metode[0];
 
   const pilihBerkas = async (berkas: File | null) => {
@@ -157,20 +189,39 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
           </p>
         ) : null}
 
-        {kosong ? (
-          <div className="mt-4 rounded-2xl border border-black/[0.08] border-l-[3px] border-l-gold-500 bg-white p-4">
-            <p className="text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">Belum ada tagihan dipilih</p>
+        {/* Selama data belum terbaca, tampilkan keterangan memuat — bukan kartu "tidak ada
+            tagihan" yang bisa dikira layar akhir. */}
+        {!data && !galat ? (
+          <div
+            data-testid="bayar-memuat"
+            className="mt-4 rounded-2xl border border-black/[0.08] border-l-[3px] border-l-gold-500 bg-white p-4"
+          >
+            <p className="text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">Menyiapkan pembayaran</p>
+            <p className="mt-1.5 text-justify text-[12px] leading-relaxed text-ink-600">
+              Rincian tagihan dan cara pembayaran sedang dimuat. Mohon tunggu sebentar.
+            </p>
+          </div>
+        ) : kosong ? (
+          <div
+            data-testid={belum.length > 0 ? "bayar-pilih-tagihan" : "bayar-tidak-ada-tagihan"}
+            className="mt-4 rounded-2xl border border-black/[0.08] border-l-[3px] border-l-gold-500 bg-white p-4"
+          >
+            <p className="text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
+              {belum.length > 0 ? "Pilih tagihan yang dibayar" : "Tidak ada tagihan yang perlu dibayar"}
+            </p>
             <p className="mt-1.5 text-justify text-[12px] leading-relaxed text-ink-600">
               {belum.length > 0
-                ? "Pilih dulu tagihan yang ingin dibayarkan pada daftar di bawah, lalu tekan Sudah Bayar."
-                : "Tidak ada tagihan yang menunggu pembayaran saat ini."}
+                ? "Ketuk tagihan berikut untuk memilihnya. Rincian pembayaran langsung tampil setelah satu tagihan dipilih."
+                : menunggu.length > 0
+                  ? `Setoran Anda sebesar ${rupiah(totalMenunggu)} sudah kami terima dan sedang diperiksa bendahara. Tagihan otomatis lunas setelah pembayaran diverifikasi.`
+                  : "Semua tagihan sudah lunas. Tidak ada yang perlu dibayar saat ini — riwayat pembayaran dapat dilihat di portal."}
             </p>
             {belum.length > 0 ? (
               <>
                 <label className="mt-3 flex items-center gap-2 text-[11.5px] font-semibold text-persis-900">
                   <input
                     type="checkbox"
-                    checked={false}
+                    checked={pilihan.length === belum.length}
                     onChange={() => pilihSemua(belum.map((b) => b.id))}
                     className="h-4 w-4 accent-[#073327]"
                   />
@@ -203,6 +254,7 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
               <button
                 type="button"
                 onClick={onKembali}
+                data-testid="bayar-kembali-kosong"
                 className="mt-3 w-full rounded-full bg-persis-900 py-3 text-[12.5px] font-bold text-white transition active:scale-[0.98]"
               >
                 Kembali ke portal
@@ -238,6 +290,57 @@ export default function HalamanWaliBayar({ onKembali }: { onKembali: () => void 
                 <span className="font-header text-[18px] font-extrabold text-ink-900">{rupiah(totalTampil)}</span>
               </div>
             </article>
+
+            {/* Tagihan lain bisa ditambahkan langsung di sini tanpa kembali ke portal. */}
+            {belum.length > 1 ? (
+              <section
+                aria-label="Tagihan lain yang belum dibayar"
+                data-testid="bayar-tagihan-lain"
+                className="mt-3 rounded-2xl border border-black/[0.08] bg-white p-4"
+              >
+                <p className="text-[10px] font-bold tracking-[0.14em] text-persis-900 uppercase">
+                  Tagihan lain ({belum.length})
+                </p>
+                <p className="mt-1 text-[10.5px] leading-relaxed text-ink-600">
+                  Ketuk untuk menambah atau membatalkan tagihan yang ikut dibayar.
+                </p>
+                <ul className="mt-2.5 divide-y divide-black/[0.06] border-t border-black/[0.06]">
+                  {belum.map((t) => {
+                    const dipilih = pilihan.includes(t.id);
+                    return (
+                      <li key={t.id}>
+                        <button
+                          type="button"
+                          onClick={() => togolPilihan(t.id)}
+                          aria-pressed={dipilih}
+                          data-testid={`bayar-tambah-${t.id}`}
+                          className="flex w-full items-center justify-between gap-3 py-2.5 text-left"
+                        >
+                          <span className="flex min-w-0 flex-1 items-start gap-2.5">
+                            <span
+                              className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border ${
+                                dipilih ? "border-persis-900 bg-persis-900 text-white" : "border-black/20 bg-white"
+                              }`}
+                            >
+                              {dipilih ? <Icon name="check" className="h-3 w-3" /> : null}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[12px] font-semibold text-ink-900">{t.label}</span>
+                              <span className="mt-0.5 block text-[10.5px] text-persis-900">
+                                {t.jatuhTempo
+                                  ? `Jatuh tempo ${new Date(`${t.jatuhTempo}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long" })}`
+                                  : "Tanpa jatuh tempo"}
+                              </span>
+                            </span>
+                          </span>
+                          <span className="font-header shrink-0 text-[12px] font-bold text-ink-900">{rupiah(t.jumlah)}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null}
 
             <section aria-label="Cara pembayaran" className="pt-6">
               <p className="font-header text-[13.5px] font-bold text-ink-900">Cara Pembayaran</p>
