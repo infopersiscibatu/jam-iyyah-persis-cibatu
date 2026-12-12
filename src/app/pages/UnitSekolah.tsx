@@ -12,6 +12,9 @@ import Nilai from "./unit/Nilai";
 import Tahfidz from "./unit/Tahfidz";
 import MataPelajaran from "./unit/MataPelajaran";
 import Kelas from "./unit/Kelas";
+import Jurusan from "./unit/Jurusan";
+import Dosen from "./unit/Dosen";
+import Staf from "./unit/Staf";
 
 /**
  * Halaman Admin Sekolah — halaman tersendiri untuk petugas sekolah. Masuk memakai
@@ -28,7 +31,7 @@ const menuUnit = (t: Istilah): MenuUnit[] => {
     .split(" ")
     .map((k) => k.charAt(0).toUpperCase() + k.slice(1))
     .join(" ");
-  return [
+  const daftar: MenuUnit[] = [
     { id: "dashboard", label: "Dashboard", ikon: "home" },
     { id: "siswa", label: t.sebutan, ikon: "users" },
     { id: "kelas", label: "Kelas", ikon: "school" },
@@ -37,6 +40,18 @@ const menuUnit = (t: Istilah): MenuUnit[] => {
     { id: "mapel", label: mapel, ikon: "clipboard" },
     { id: "alumni", label: "Alumni", ikon: "graduation-cap" },
   ];
+
+  /* Data kampus hanya berlaku pada jenjang perguruan tinggi: program studi,
+     dosen beserta mata kuliah yang diampu, dan staf beserta jabatannya. */
+  if (t.unit === "kampus") {
+    daftar.push(
+      { id: "jurusan", label: t.jurusan, ikon: "grad", grup: "Data Kampus" },
+      { id: "dosen", label: "Dosen", ikon: "users", grup: "Data Kampus" },
+      { id: "staf", label: "Staf", ikon: "user", grup: "Data Kampus" },
+    );
+  }
+
+  return daftar;
 };
 
 export default function HalamanUnitSekolah({
@@ -119,6 +134,9 @@ export default function HalamanUnitSekolah({
         {menu === "tahfidz" ? <Tahfidz /> : null}
         {menu === "mapel" ? <MataPelajaran /> : null}
         {menu === "alumni" ? <TabelAlumni /> : null}
+        {menu === "jurusan" ? <Jurusan onBukaMenu={pilihMenu} /> : null}
+        {menu === "dosen" ? <Dosen onBukaMenu={pilihMenu} /> : null}
+        {menu === "staf" ? <Staf /> : null}
       </div>
     </main>
   );
