@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import BottomNav, { BottomNavWali, type TabId, type TabWali, type TabWaliIsi } from "./components/BottomNav";
+import BottomNav, { BottomNavWali, tabWali, type TabId, type TabWali, type TabWaliIsi } from "./components/BottomNav";
 import DialogIzinNotifikasi from "./components/DialogIzinNotifikasi";
 import Header from "./components/Header";
 import Beranda from "./pages/Beranda";
@@ -257,22 +257,68 @@ export default function App() {
             ? tab
             : null;
 
+  /* Menu utama di kepala situs versi laptop. Isinya mengikuti susunan navigasi bawah
+     yang diatur dari panel admin, ditambah halaman yang tidak masuk menu bawah. */
+  const menuAtas: { halaman: string; label: string }[] = [];
+  for (const m of [
+    ...tabBawah.map((t) => ({ halaman: t.halaman as string, label: t.label })),
+    { halaman: "galeri", label: "Galeri" },
+    { halaman: "kontak", label: "Kontak" },
+  ]) {
+    if (!menuAtas.some((x) => x.halaman === m.halaman)) menuAtas.push(m);
+  }
+  const bagianWali: TabWali = tab === "wali-bayar" ? "tagihan" : ((slug as TabWali) ?? "profil");
+
   return (
-    <div className={`min-h-dvh bg-page ${panel ? "" : tab === "beranda" ? "pb-[96px]" : "pb-[64px]"}`}>
+    <div className={`min-h-dvh bg-page ${panel ? "" : "lg:pb-8"} ${panel ? "" : tab === "beranda" ? "pb-[96px]" : "pb-[64px]"}`}>
       <DialogIzinNotifikasi />
 
-      {/* Panel admin dan portal wali punya kepalanya sendiri; beranda memakai kepala bergambar. */}
-      {panel || tab === "beranda" || tab === "wali" ? null : (
-         <Header
-          scrolled={scrolled}
-          onBeranda={() => pindah("beranda")}
-          onBukaPost={(n: Notifikasi) => bukaTautan(n.tautan)}
-          notifikasiBelumDibaca={belumDibaca}
-          jumlahBelumDibaca={belumDibaca.length}
-          onTandai={tandai}
-          onMunculkanLagi={() => munculkanLagi()}
-        />
+      {/* Kepala situs dipakai di semua halaman publik. Di HP halaman beranda dan portal
+          wali memakai kepalanya sendiri; di laptop keduanya memakai kepala ini. */}
+      {panel ? null : (
+        <div className={tab === "beranda" || tab === "wali" ? "hidden lg:block" : ""}>
+          <Header
+            scrolled={scrolled}
+            onBeranda={() => pindah("beranda")}
+            onBukaPost={(n: Notifikasi) => bukaTautan(n.tautan)}
+            notifikasiBelumDibaca={belumDibaca}
+            jumlahBelumDibaca={belumDibaca.length}
+            onTandai={tandai}
+            onMunculkanLagi={() => munculkanLagi()}
+            menu={menuAtas}
+            aktif={tabAktif ?? tab}
+            onPilih={(halaman) => pindah(halaman)}
+            onWali={() => pindah("wali")}
+          />
+        </div>
       )}
+
+      {/* Portal wali di layar lebar: bagian portal dipilih lewat baris tab di atas isi. */}
+      {tab === "wali" || tab === "wali-bayar" ? (
+        <div className="hidden lg:block">
+          <div className="mx-auto w-full max-w-[900px] px-7 pt-4">
+            <div className="flex w-fit items-center gap-1 rounded-full border border-line bg-white p-1 shadow-[0_10px_24px_-22px_rgba(7,41,26,0.55)]">
+              {tabWali.map((t) => {
+                const ini = bagianWali === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => (t.id === "beranda" ? pindah("beranda") : pindah("wali", t.id))}
+                    aria-current={ini ? "page" : undefined}
+                    data-testid={`tab-atas-wali-${t.id}`}
+                    className={`rounded-full px-4 py-2 text-[12.5px] font-semibold transition ${
+                      ini ? "bg-persis-900 text-white" : "text-ink-600 hover:bg-mist hover:text-ink-900"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {tab === "beranda" ? (
         <Beranda
