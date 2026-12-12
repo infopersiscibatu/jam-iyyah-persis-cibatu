@@ -91,8 +91,8 @@ function FormAlumni({
     if (!(await mintaKonfirmasi(`Hapus ${alumni.nama} dari daftar alumni?`))) return;
     setSibuk(true);
     try {
-      await hapusAlumni(alumni.id);
-      beritahu("sukses", `${alumni.nama} dihapus dari daftar alumni.`);
+      const jawab = await hapusAlumni(alumni.id);
+      beritahu("sukses", jawab.pesan || `${alumni.nama} dihapus dari daftar alumni.`);
       onBerubah();
       onTutup();
     } catch (e) {

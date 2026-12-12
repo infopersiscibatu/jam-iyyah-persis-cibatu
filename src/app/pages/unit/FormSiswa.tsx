@@ -93,11 +93,17 @@ export default function FormSiswa({
 
   const hapus = async () => {
     if (!siswa) return;
-    if (!(await mintaKonfirmasi(`Hapus ${siswa.nama} dari daftar ${istilah.sebutanKecil}? Data yang dihapus tidak bisa dikembalikan.`))) return;
+    if (
+      !(await mintaKonfirmasi(
+        `Hapus ${siswa.nama} dari daftar ${istilah.sebutanKecil}? Data yang dihapus tidak bisa dikembalikan.` +
+          (siswa.dariSpmb ? " Pendaftaran SPMB-nya ikut ditandai batal supaya tidak terhitung lagi di dashboard SPMB." : ""),
+      ))
+    )
+      return;
     setSibuk(true);
     try {
-      await hapusSiswa(siswa.id);
-      beritahu("sukses", `${siswa.nama} dihapus dari daftar ${istilah.sebutanKecil}.`);
+      const jawab = await hapusSiswa(siswa.id);
+      beritahu("sukses", jawab.pesan || `${siswa.nama} dihapus dari daftar ${istilah.sebutanKecil}.`);
       onBerubah();
       onTutup();
     } catch (e) {

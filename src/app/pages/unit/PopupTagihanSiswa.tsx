@@ -185,8 +185,8 @@ const bersihkanBorang = () => {
     if (!(await mintaKonfirmasi(`Hapus tagihan ${t.label} sebesar ${rupiah(t.jumlah)} milik ${siswa.nama}?`))) return;
     setSibuk(true);
     try {
-      await hapusTagihan(t.id);
-      beritahu("sukses", "Tagihan dihapus.");
+      const jawab = await hapusTagihan(t.id);
+      beritahu("sukses", jawab.pesan || "Tagihan dihapus.");
       if (diubah?.id === t.id) bersihkanBorang();
       await muat();
       onBerubah();

@@ -21,8 +21,8 @@ import { KerangkaDaftar } from "../../components/Kerangka";
  * Menu Kategori: membuat jenis tagihan sekolah — SPP Bulanan, Seragam, dan lain-lain.
  * Kategori bulanan punya besaran nominal standar per bulan (mis. Rp450.000) dan
  * tagihannya bisa dibuka per bulan; kategori sekali bayar dibuka sebagai daftar biasa.
- * Kategori hanya membantu pengisian, jadi tagihan yang sudah dibuat tetap utuh
- * walau kategorinya dihapus.
+ * Menghapus kategori ikut menghapus tagihannya, supaya tidak ada baris tunggakan
+ * yang tertinggal di dashboard; riwayat pembayaran yang sudah tercatat tetap utuh.
  */
 
 const TIPE: { id: TipeKategori; label: string; keterangan: string }[] = [
@@ -73,7 +73,11 @@ function FormKategori({
     if (!kategori) return;
     if (
       !(await mintaKonfirmasi(
-        `Hapus kategori ${kategori.nama}? Tagihan yang sudah dibuat dengan jenis ini tetap tersimpan.`,
+        `Hapus kategori ${kategori.nama}?` +
+          (kategori.jumlah > 0
+            ? ` ${kategori.jumlah} tagihan yang memakai kategori ini ikut dihapus, sehingga angkanya langsung hilang dari dashboard.`
+            : "") +
+          " Riwayat pembayaran yang sudah tercatat tetap tersimpan.",
         { judul: "Konfirmasi hapus", labelYa: "Ya, hapus kategori" },
       ))
     )
@@ -82,7 +86,7 @@ function FormKategori({
     try {
       const jawab = await hapusKategori(kategori.id);
       onBerubah(jawab.kategori);
-      beritahu("sukses", `Kategori ${kategori.nama} dihapus.`);
+      beritahu("sukses", jawab.pesan || `Kategori ${kategori.nama} dihapus.`);
       onTutup();
     } catch (e) {
       setPesan({ tipe: "galat", teks: e instanceof Error ? e.message : "Kategori gagal dihapus." });
