@@ -60,13 +60,41 @@ const namaBulan = (periode: string) => {
   return `${bulanan[bulan - 1] ?? bulan} ${tahun}`;
 };
 
+/**
+ * Nama semester untuk sebuah kelas. Di kampus, kelas diisi dengan angka semester
+ * ("1", "2", …), jadi ditampilkan sebagai "Semester 1". Nama kelas lain yang sudah
+ * berbentuk sendiri (mis. "PAI 3A") ditampilkan apa adanya.
+ */
+const labelSemester = (nama: string) => {
+  const teks = String(nama ?? "").trim();
+  if (!teks) return "Belum ada semester";
+  return /^\d+$/.test(teks) ? `Semester ${teks}` : teks;
+};
+
+/*
+ * Tombol kecil pada kartu rekap.
+ *
+ * Bentuk dan ukurannya dipisah dari warna, karena tombol pilihan (tab bulan) harus
+ * berganti warna saat aktif. Bila warna dasar dan warna aktif ditulis sekaligus pada
+ * satu elemen, urutan kelas di CSS Tailwind yang menentukan pemenangnya — bukan urutan
+ * penulisannya — sehingga teks tab yang aktif bisa jadi putih di atas latar putih dan
+ * tidak terbaca. Karena itu warnanya dipilih salah satu lewat `tombolKecil()`.
+ */
 const TOMBOL_KECIL =
-  "inline-flex items-center gap-1.5 rounded-full border border-black/[0.1] bg-white px-3 py-1.5 text-[10.5px] font-bold text-ink-700 transition active:scale-[0.98]";
+  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10.5px] font-bold transition active:scale-[0.98]";
+const TOMBOL_KECIL_BIASA = `${TOMBOL_KECIL} border-black/[0.1] bg-white text-ink-700`;
+const tombolKecil = (aktif: boolean) =>
+  `${TOMBOL_KECIL} ${aktif ? "border-persis-800 bg-persis-800 text-white" : "border-black/[0.1] bg-white text-ink-700"}`;
 const KOLOM =
   "w-full rounded-xl border border-black/[0.12] bg-white px-3 py-2.5 text-[12px] text-ink-900 outline-none focus:border-persis-700";
 
 export default function Kelas() {
   const istilah = useIstilah();
+  /* "Kelas" pada sekolah/madrasah, "Semester" pada kampus — mengikuti jenjang unit. */
+  const tingkat = istilah.tingkat || "Kelas";
+  const tingkatKecil = tingkat.toLowerCase();
+  const kampus = istilah.unit === "kampus";
+  const namaTingkat = (nama: string) => (kampus ? labelSemester(nama) : String(nama ?? ""));
   const [kelas, setKelas] = useState<KelasUnit[]>([]);
   const [ringkasan, setRingkasan] = useState<RingkasanKelas | null>(null);
   const [memuat, setMemuat] = useState(true);
@@ -295,7 +323,7 @@ export default function Kelas() {
                   setHasilNaik(null);
                   setNaikBuka(true);
                 }}
-                className={TOMBOL_KECIL}
+                className={TOMBOL_KECIL_BIASA}
               >
                 <Icon name="graduation-cap" className="h-[14px] w-[14px]" /> Kenaikan kelas
               </button>
@@ -409,14 +437,14 @@ export default function Kelas() {
                       setCariSemua("");
                       setSiswaBuka(k.nama);
                     }}
-                    className={TOMBOL_KECIL}
+                    className={TOMBOL_KECIL_BIASA}
                   >
                     <Icon name="users" className="h-[13px] w-[13px]" /> Lihat {istilah.sebutanKecil}
                   </button>
                   <button
                     type="button"
                     onClick={() => setForm({ mode: "ubah", asal: k.nama, nama: k.nama, wali: k.wali })}
-                    className={TOMBOL_KECIL}
+                    className={TOMBOL_KECIL_BIASA}
                   >
                     <Icon name="pencil" className="h-[13px] w-[13px]" /> Ubah
                   </button>
@@ -424,7 +452,7 @@ export default function Kelas() {
                     type="button"
                     disabled={sedangKerja}
                     onClick={() => void jalankanLuluskan(k.nama)}
-                    className={TOMBOL_KECIL}
+                    className={TOMBOL_KECIL_BIASA}
                   >
                     <Icon name="graduation-cap" className="h-[13px] w-[13px]" /> Luluskan
                   </button>
@@ -445,10 +473,13 @@ export default function Kelas() {
 
       {/* --------------------------- rekap tagihan per kelas --------------------------- */}
       <div className="rounded-2xl border border-black/[0.08] bg-white p-3.5">
-        <h3 className="font-header text-[13px] leading-tight font-extrabold text-ink-900">Tagihan per kelas</h3>
+        <h3 className="font-header text-[13px] leading-tight font-extrabold text-ink-900">
+          Tagihan per {tingkatKecil}
+        </h3>
         <p className="mt-0.5 text-[10px] leading-relaxed text-ink-400">
-          Rekap tagihan dikelompokkan menurut kelas {istilah.sebutanKecil} saat ini — inti penyaringan laporan tagihan
-          bagi bagian tata usaha. Nilai tagihan mengikuti semua jenis tagihan pada bulan yang dipilih.
+          {kampus
+            ? `Rekap tagihan dikelompokkan menurut semester ${istilah.sebutanKecil} — semester dibaca dari ${tingkatKecil} yang diisi pada data ${istilah.sebutanKecil} (mis. ${tingkatKecil} "1" = Semester 1). Nilai tagihan mengikuti semua jenis tagihan pada bulan yang dipilih.`
+            : `Rekap tagihan dikelompokkan menurut ${tingkatKecil} ${istilah.sebutanKecil} saat ini — inti penyaringan laporan tagihan bagi bagian tata usaha. Nilai tagihan mengikuti semua jenis tagihan pada bulan yang dipilih.`}
         </p>
 
         <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -459,7 +490,8 @@ export default function Kelas() {
               setKelasSaring("");
               void muatRekap({});
             }}
-            className={`${TOMBOL_KECIL} ${!periode && !kelasSaring ? "border-persis-800 bg-persis-800 text-white" : ""}`}
+            aria-pressed={!periode && !kelasSaring}
+            className={tombolKecil(!periode && !kelasSaring)}
           >
             Semua
           </button>
@@ -471,7 +503,8 @@ export default function Kelas() {
                 setPeriode(p);
                 void muatRekap({ periode: p, kelas: kelasSaring });
               }}
-              className={`${TOMBOL_KECIL} ${periode === p ? "border-persis-800 bg-persis-800 text-white" : ""}`}
+              aria-pressed={periode === p}
+              className={tombolKecil(periode === p)}
             >
               {namaBulan(p)}
             </button>
@@ -479,7 +512,7 @@ export default function Kelas() {
         </div>
 
         <label className="mt-2.5 block">
-          <span className="text-[9.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Kelas</span>
+          <span className="text-[9.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">{tingkat}</span>
           <select
             data-testid="rekap-kelas"
             value={kelasSaring}
@@ -489,15 +522,15 @@ export default function Kelas() {
             }}
             className={`${KOLOM} mt-1`}
           >
-            <option value="">Semua kelas</option>
+            <option value="">Semua {tingkatKecil}</option>
             {opsiTujuan
               .filter((o) => o.nama)
               .map((o) => (
                 <option key={o.nama} value={o.nama}>
-                  {o.nama}
+                  {namaTingkat(o.nama)}
                 </option>
               ))}
-            <option value="__belum__">Belum berkelas</option>
+            <option value="__belum__">Belum ada {tingkatKecil}</option>
           </select>
         </label>
 
@@ -526,7 +559,7 @@ export default function Kelas() {
           <table className="w-full min-w-[520px] border-collapse text-left">
             <thead>
               <tr className="text-[9.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">
-                <th className="border-b border-black/[0.08] py-1.5">Kelas</th>
+                <th className="border-b border-black/[0.08] py-1.5">{tingkat}</th>
                 <th className="border-b border-black/[0.08] py-1.5 text-right">Peserta</th>
                 <th className="border-b border-black/[0.08] py-1.5 text-right">Tagihan</th>
                 <th className="border-b border-black/[0.08] py-1.5 text-right">Lunas</th>
@@ -543,7 +576,9 @@ export default function Kelas() {
               ) : (
                 rekap.map((b) => (
                   <tr key={b.kunci || "belum"} data-testid={`rekap-${b.kunci || "belum"}`} className="text-[11px] text-ink-700">
-                    <td className="border-b border-black/[0.05] py-1.5 font-semibold text-ink-900">{b.kelas}</td>
+                    <td className="border-b border-black/[0.05] py-1.5 font-semibold text-ink-900">
+                      {b.kunci ? namaTingkat(b.kunci) : `Belum ada ${tingkatKecil}`}
+                    </td>
                     <td className="border-b border-black/[0.05] py-1.5 text-right">{b.peserta}</td>
                     <td className="border-b border-black/[0.05] py-1.5 text-right">{b.jumlah}</td>
                     <td className="border-b border-black/[0.05] py-1.5 text-right">{rupiah(b.lunas)}</td>
