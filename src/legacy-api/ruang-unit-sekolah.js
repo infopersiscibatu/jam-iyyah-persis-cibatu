@@ -2,6 +2,7 @@
 import __m0 from "./lib/unit.js";
 import __m1 from "./lib/notifikasiWali.js";
 import __m2 from "./lib/quran.js";
+import __m3 from "./lib/hapusSantri.js";
 /**
  * Rute halaman Admin Sekolah:
  *  - statistik sekolah (jumlah siswa, alumni, rombel, guru, sebaran kelas);
@@ -14,12 +15,14 @@ import __m2 from "./lib/quran.js";
  */
 const bantuanUnit = __m0;
 const pesanWali = __m1;
+const bantuanHapusSantri = __m3;
 const { periksaSetoran } = __m2;
 
 const STATUS_SANTRI = ["aktif", "calon", "lulus", "pindah", "nonaktif"];
 
 const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
   const { satu, sekolahWajib, angka } = bantuanUnit(tanya);
+  const hapusPeserta = bantuanHapusSantri(tanya);
 
   const rapikan = (nilai, batas) => {
     if (nilai === null || nilai === undefined) return null;
@@ -414,8 +417,10 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       );
       if (!siswa) return res.status(404).json({ pesan: "Siswa tidak ditemukan pada sekolah ini." });
 
-      const hasil = await tanya("delete from santri where id = $1 and unit_id = $2", [req.params.id, sesi.unit_id]);
-      if (hasil.rowCount === 0) return res.status(404).json({ pesan: "Siswa tidak ditemukan pada sekolah ini." });
+      /* Tagihan dan seluruh riwayat pembayarannya ikut dihapus, bukan hanya baris
+         pesertanya — kalau tidak, angkanya tetap tertinggal di dashboard Tata Usaha. */
+      const bersih = await hapusPeserta.hapus({ santriId: siswa.id });
+      if (bersih.santri === 0) return res.status(404).json({ pesan: "Siswa tidak ditemukan pada sekolah ini." });
 
       /*
        * Peserta yang berasal dari SPMB: pendaftarannya tidak dibiarkan berstatus
@@ -437,12 +442,21 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         pendaftaranDibatalkan = (hasilPendaftar.rowCount ?? 0) > 0;
       }
 
+      const ikut = [
+        bersih.tagihan > 0 ? `${bersih.tagihan} tagihan` : "",
+        bersih.pembayaran > 0 ? `${bersih.pembayaran} riwayat pembayaran` : "",
+      ].filter(Boolean);
+
       res.json({
         ok: true,
         pendaftaranDibatalkan,
-        pesan: pendaftaranDibatalkan
-          ? `${siswa.nama} dihapus, dan pendaftaran SPMB-nya ditandai batal supaya tidak terhitung lagi di dashboard SPMB.`
-          : `${siswa.nama} dihapus dari daftar.`,
+        dihapus: { tagihan: bersih.tagihan, pembayaran: bersih.pembayaran },
+        pesan:
+          `${siswa.nama} dihapus` +
+          (ikut.length > 0 ? `, termasuk ${ikut.join(" dan ")}` : "") +
+          (pendaftaranDibatalkan
+            ? ", dan pendaftaran SPMB-nya ditandai batal supaya tidak terhitung lagi di dashboard SPMB."
+            : "."),
         ringkasan: await hitungSiswa(sesi.unit_id),
       });
     } catch (e) {

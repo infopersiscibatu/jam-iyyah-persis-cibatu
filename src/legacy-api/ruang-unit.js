@@ -1,5 +1,6 @@
 // @ts-nocheck
 import __m0 from "./lib/unit.js";
+import __m1 from "./lib/hapusSantri.js";
 /**
  * Halaman unit sekolah bagian Admin SPMB: statistik pendaftaran, daftar pendaftar
  * terverifikasi dan tertolak, serta verifikasi langsung dari Dashboard.
@@ -10,11 +11,13 @@ import __m0 from "./lib/unit.js";
  */
 
 const bantuanUnit = __m0;
+const bantuanHapusSantri = __m1;
 
 const hariPendek = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 function pasangRuteUnitSpmb(app, { tanya }) {
   const { satu, sekolahWajib, angka, angkaWajib } = bantuanUnit(tanya);
+  const hapusPeserta = bantuanHapusSantri(tanya);
 
   /**
    * Selaraskan data santri dengan status pendaftaran.
@@ -66,8 +69,18 @@ function pasangRuteUnitSpmb(app, { tanya }) {
       );
       return { ditambah: true, dicabut: false };
     }
-    const hapus = await tanya("delete from santri where pendaftar_id = $1", [p.id]);
-    return { ditambah: false, dicabut: hapus.rowCount > 0 };
+    /*
+     * Penolakan atau pembatalan mencabut data peserta didik yang lahir dari
+     * pendaftaran ini — beserta tagihan dan seluruh riwayat pembayarannya —
+     * supaya tidak ada sisa angka yang tertinggal di dashboard Tata Usaha.
+     */
+    const hapus = await hapusPeserta.hapus({ pendaftarId: p.id });
+    return {
+      ditambah: false,
+      dicabut: hapus.santri > 0,
+      tagihan: hapus.tagihan,
+      pembayaran: hapus.pembayaran,
+    };
   };
 
   app.get("/api/unit/spmb/statistik", async (req, res) => {
@@ -419,6 +432,83 @@ function pasangRuteUnitSpmb(app, { tanya }) {
       if (hasil.rowCount === 0) return res.status(404).json({ pesan: "Pendaftar tidak ditemukan pada sekolah ini." });
 
       res.json({ ok: true, ringkasan: await ringkasanStatus(sesi.unit_id) });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
+  /**
+   * Hapus data pendaftaran yang ditolak atau dibatalkan.
+   *
+   * Hanya pendaftaran yang sudah tidak berjalan yang boleh dihapus, supaya data
+   * pendaftar yang masih diproses tidak hilang tanpa sengaja. Yang dibersihkan:
+   * baris pendaftarannya sendiri, data peserta didik yang lahir darinya, serta
+   * seluruh tagihan dan riwayat pembayaran peserta itu — sehingga angkanya hilang
+   * dari dashboard SPMB, Sekolah, dan Tata Usaha sekaligus.
+   */
+  app.delete("/api/unit/spmb/pendaftar/:id", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+      const id = angkaWajib(req, res, "Pendaftar tidak ditemukan pada sekolah ini.");
+      if (id === null) return;
+
+      const p = await satu(
+        "select id, nama, status, telepon from spmb_pendaftar where id = $1 and unit_id = $2",
+        [id, sesi.unit_id],
+      );
+      if (!p) return res.status(404).json({ pesan: "Pendaftar tidak ditemukan pada sekolah ini." });
+      if (!["ditolak", "batal"].includes(String(p.status))) {
+        return res.status(400).json({
+          pesan:
+            "Hanya pendaftaran yang sudah ditolak atau dibatalkan yang bisa dihapus. " +
+            "Tandai ditolak lebih dahulu, lalu hapus datanya.",
+        });
+      }
+
+      const bersih = await hapusPeserta.hapus({ pendaftarId: p.id });
+
+      /*
+       * Data peserta didik lain dengan nama dan nomor wali yang sama (misalnya yang
+       * pernah dientri manual petugas) tidak dihapus di sini — hanya dilaporkan,
+       * supaya petugas bisa memeriksanya sendiri dan tidak ada data sekolah yang
+       * terhapus tanpa sengaja.
+       */
+      const nomor = String(p.telepon ?? "").replace(/[^0-9]/g, "");
+      const kembar = nomor
+        ? (
+            await tanya(
+              `select id, nama from santri
+                where unit_id = $1 and pendaftar_id is null
+                  and lower(trim(nama)) = lower(trim($2))
+                  and right(regexp_replace(coalesce(wali_telepon, ''), '[^0-9]', '', 'g'), 9) = right($3, 9)
+                limit 5`,
+              [sesi.unit_id, p.nama, nomor],
+            )
+          ).rows.map((r) => ({ id: r.id, nama: r.nama }))
+        : [];
+
+      await tanya("delete from spmb_pendaftar where id = $1 and unit_id = $2", [p.id, sesi.unit_id]);
+
+      const rincian = [
+        bersih.santri > 0 ? `data ${bersih.santri} peserta didik` : "",
+        bersih.tagihan > 0 ? `${bersih.tagihan} tagihan` : "",
+        bersih.pembayaran > 0 ? `${bersih.pembayaran} riwayat pembayaran` : "",
+      ].filter(Boolean);
+
+      res.json({
+        ok: true,
+        dihapus: { santri: bersih.santri, tagihan: bersih.tagihan, pembayaran: bersih.pembayaran },
+        kembar,
+        ringkasan: await ringkasanStatus(sesi.unit_id),
+        pesan:
+          `Pendaftaran ${p.nama} dihapus` +
+          (rincian.length > 0 ? `, termasuk ${rincian.join(", ")}` : "") +
+          ". Angkanya langsung hilang dari dashboard." +
+          (kembar.length > 0
+            ? ` Catatan: masih ada ${kembar.length} data peserta didik lain bernama sama di Admin Sekolah — periksa apakah itu orang yang sama.`
+            : ""),
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
