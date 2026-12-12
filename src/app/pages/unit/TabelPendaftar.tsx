@@ -5,6 +5,7 @@ import { tanggalPendek } from "../../lib/format";
 import { LABEL_STATUS, daftarPendaftar, type Pendaftar, type StatusPendaftar } from "../../lib/unitSpmb";
 import PopupPendaftar from "./PopupPendaftar";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Tabel pendaftar untuk satu kelompok status. Menekan satu baris membuka
@@ -101,7 +102,7 @@ export default function TabelPendaftar({
         </label>
 
         {memuat ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat daftar pendaftar…</p>
+          <KerangkaTabel baris={6} className="mt-3" />
         ) : galat ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : baris.length === 0 ? (

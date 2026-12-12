@@ -64,7 +64,7 @@ export default function StatistikZis() {
 
   if (memuat && !data) {
     return (
-      <div data-testid="zis-statistik" className="mt-4 grid grid-cols-2 gap-2.5">
+      <div data-testid="zis-statistik" className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="h-[104px] animate-pulse rounded-2xl border border-black/[0.06] bg-white" />
         ))}
@@ -94,7 +94,7 @@ export default function StatistikZis() {
 
   return (
     <div data-testid="zis-statistik" className="mt-4">
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Kartu
           testid="zis-kartu-donasi"
           utama

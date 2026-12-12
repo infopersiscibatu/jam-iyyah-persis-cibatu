@@ -14,6 +14,7 @@ import {
   type MuatanNilai,
   type NilaiUnit,
 } from "../../lib/unitNilai";
+import { KerangkaKartu } from "../../components/Kerangka";
 
 /**
  * Menu Nilai di Admin Sekolah.
@@ -153,7 +154,7 @@ export default function Nilai({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
 
       {pilih && memuat ? (
         <section className="rounded-2xl border border-black/[0.08] bg-white p-4">
-          <p className="text-[11.5px] text-ink-600">Memuat nilai {pilih.nama}…</p>
+          <KerangkaKartu baris={3} />
         </section>
       ) : null}
 

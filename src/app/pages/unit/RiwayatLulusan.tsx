@@ -8,6 +8,7 @@ import {
 } from "../../lib/unitTataUsaha";
 import { useIstilah } from "../../lib/istilah";
 import Lembar from "./Lembar";
+import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Lembar riwayat pembayaran satu peserta lulus — dibuka dari tabel Lunas.
@@ -81,9 +82,7 @@ export default function RiwayatLulusan({
       onTutup={onTutup}
     >
       {memuat && !data ? (
-        <p data-testid="tu-lunas-lembar-memuat" className="text-[11px] text-ink-400">
-          Memuat riwayat pembayaran…
-        </p>
+        <KerangkaTabel baris={5} className="mt-3" />
       ) : galat && !data ? (
         <p data-testid="tu-lunas-lembar-galat" className="text-justify text-[11px] leading-relaxed text-ink-600">
           {galat}

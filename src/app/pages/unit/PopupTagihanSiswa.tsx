@@ -17,6 +17,7 @@ import {
 } from "../../lib/unitTataUsaha";
 import Lembar from "./Lembar";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaKartu } from "../../components/Kerangka";
 
 /**
  * Popup tagihan satu siswa. Alurnya dua langkah: pilih jenis tagihan lebih dahulu,
@@ -243,7 +244,7 @@ const bersihkanBorang = () => {
       onTutup={onTutup}
     >
       {memuat && !data ? (
-        <p className="text-[11px] text-ink-400">Memuat data tagihan…</p>
+        <KerangkaKartu baris={3} />
       ) : galat && !data ? (
         <p className="text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
       ) : (

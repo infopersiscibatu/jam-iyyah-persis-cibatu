@@ -12,6 +12,7 @@ import {
   type StatusPendaftar,
 } from "../../lib/unitSpmb";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaKartu } from "../../components/Kerangka";
 
 /**
  * Rincian satu pendaftar dalam jendela melayang. Dari sini petugas bisa
@@ -155,7 +156,7 @@ export default function PopupPendaftar({
         <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-black/[0.12]" />
 
         {memuat ? (
-          <p className="py-8 text-center text-[11.5px] text-ink-400">Memuat rincian pendaftar…</p>
+          <KerangkaKartu baris={5} className="mt-3" />
         ) : galat || !data ? (
           <p className="py-8 text-center text-[11.5px] text-ink-600">{galat ?? "Pendaftar tidak ditemukan."}</p>
         ) : (

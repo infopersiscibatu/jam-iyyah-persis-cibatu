@@ -3,6 +3,7 @@ import { Icon } from "../../components/Icons";
 import { KepalaKartu } from "../../components/admin/KepalaKartu";
 import { ambilStatistikSpmb, type StatistikSpmb } from "../../lib/unitSpmb";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaStatistik } from "../../components/Kerangka";
 
 /**
  * Statistik Admin SPMB sebuah sekolah: ringkasan pendaftar, sebaran status,
@@ -107,9 +108,7 @@ export default function StatistikSpmb({ versi = 0, sisipan }: { versi?: number; 
 
   if (memuat && !data) {
     return (
-      <p data-testid="spmb-memuat" className="pt-5 text-[11.5px] text-ink-400">
-        Memuat statistik SPMB…
-      </p>
+      <KerangkaStatistik className="mt-4" />
     );
   }
 
@@ -155,7 +154,7 @@ export default function StatistikSpmb({ versi = 0, sisipan }: { versi?: number; 
       </section>
 
       {/* Empat angka pokok */}
-      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Kartu
           testid="spmb-kartu-pendaftar"
           label="Pendaftar"
@@ -329,7 +328,7 @@ export default function StatistikSpmb({ versi = 0, sisipan }: { versi?: number; 
       </section>
 
       {/* Data pokok sekolah + kondisi formulir */}
-      <section className="mt-3.5 grid grid-cols-2 gap-2.5" data-testid="spmb-data-sekolah">
+      <section className="mt-3.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4" data-testid="spmb-data-sekolah">
         <div className="col-span-2 rounded-2xl border border-black/[0.08] bg-white p-3.5">
           <h2 className="font-header text-[12.5px] font-bold text-ink-900">Kondisi pendaftaran</h2>
           <p className="mt-1.5 text-justify text-[11px] leading-relaxed text-ink-600">

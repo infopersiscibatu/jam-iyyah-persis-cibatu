@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../../components/Icons";
 import { ambilStatistikSekolah, type StatistikSekolah } from "../../lib/unitSekolah";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaStatistik } from "../../components/Kerangka";
 
 /**
  * Dashboard Admin Sekolah: angka pokok sekolah — jumlah siswa, alumni, rombel, dan
@@ -98,9 +99,9 @@ export default function StatistikSekolah({ versi = 0 }: { versi?: number }) {
 
   if (memuat && !data) {
     return (
-      <p data-testid="sekolah-memuat" className="mt-4 text-center text-[11.5px] text-ink-400">
-        Memuat statistik sekolah…
-      </p>
+      <div data-testid="sekolah-memuat" className="mt-4">
+        <KerangkaStatistik />
+      </div>
     );
   }
 
@@ -150,7 +151,7 @@ export default function StatistikSekolah({ versi = 0 }: { versi?: number }) {
       </section>
 
       {/* Dua angka pokok */}
-      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Kartu
           testid="sekolah-kartu-siswa"
           label={`${t.sebutan} aktif`}

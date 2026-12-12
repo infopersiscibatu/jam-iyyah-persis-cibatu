@@ -15,6 +15,7 @@ import { KepalaKartu } from "../../components/admin/KepalaKartu";
 import Lembar from "./Lembar";
 import TagihanKategori from "./TagihanKategori";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Menu Kategori: membuat jenis tagihan sekolah — SPP Bulanan, Seragam, dan lain-lain.
@@ -269,7 +270,7 @@ export default function KategoriTagihan() {
         </button>
 
         {memuat && kategori.length === 0 ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat kategori…</p>
+          <KerangkaDaftar baris={3} className="mt-3" />
         ) : galat ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : kategori.length === 0 ? (

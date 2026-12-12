@@ -6,6 +6,7 @@ import { beritahu, mintaKonfirmasi } from "../../lib/notifikasiAdmin";
 import { daftarPendaftar, ubahStatusPendaftar, type Pendaftar, type StatusPendaftar } from "../../lib/unitSpmb";
 import PopupPendaftar from "./PopupPendaftar";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Antrean verifikasi di Dashboard: pendaftar berstatus baru, bisa langsung
@@ -83,7 +84,7 @@ export default function AntreanVerifikasi({
       />
 
       {memuat ? (
-        <p className="mt-3 text-[11px] text-ink-400">Memuat antrean…</p>
+        <KerangkaDaftar baris={3} className="mt-3" />
       ) : galat ? (
         <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
       ) : baris.length === 0 ? (

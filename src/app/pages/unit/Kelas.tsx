@@ -22,6 +22,7 @@ import {
   type RingkasanKelas,
   type SiswaKelas,
 } from "../../lib/unitKelas";
+import { KerangkaDaftar, KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Manajemen kelas (rombel) satu unit pendidikan.
@@ -355,7 +356,7 @@ export default function Kelas() {
         </p>
 
         {memuat ? (
-          <p className="mt-3 text-[10.5px] text-ink-400">Memuat daftar kelas…</p>
+          <KerangkaDaftar baris={4} className="mt-3" />
         ) : kelasTerurut.length === 0 ? (
           <p className="mt-3 text-[10.5px] text-ink-400">
             Belum ada kelas. Ketuk “Kelas baru” untuk menambahkan, misalnya 1A, 2A, dan seterusnya.
@@ -724,7 +725,7 @@ export default function Kelas() {
           />
 
           {memuatSiswa ? (
-            <p className="mt-3 text-[10.5px] text-ink-400">Memuat…</p>
+            <KerangkaTabel baris={4} className="mt-3" />
           ) : siswa.length === 0 ? (
             <p className="mt-3 text-[10.5px] text-ink-400" data-testid="kelas-siswa-kosong">
               {siswaBuka ? "Belum ada peserta didik di kelas ini." : "Semua peserta didik sudah punya kelas."}

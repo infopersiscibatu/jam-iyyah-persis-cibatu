@@ -97,7 +97,7 @@ function LembarWhatsApp({ donasi, onTutup }: { donasi: DonasiZis; onTutup: () =>
         onClick={onTutup}
         className="absolute inset-0 cursor-default bg-persis-950/60"
       />
-      <div className="popup-panel relative flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-hidden rounded-t-[24px] bg-cream-50 shadow-[0_-24px_60px_-24px_rgba(0,0,0,0.55)]">
+      <div className="popup-panel relative flex max-h-[90vh] w-full max-w-[620px] lg:max-w-[1160px] flex-col overflow-hidden rounded-t-[24px] bg-cream-50 shadow-[0_-24px_60px_-24px_rgba(0,0,0,0.55)]">
         <div className="flex shrink-0 justify-center pt-2.5">
           <span className="h-1 w-10 rounded-full bg-black/15" />
         </div>

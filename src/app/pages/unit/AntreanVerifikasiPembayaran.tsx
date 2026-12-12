@@ -11,6 +11,7 @@ import {
   type PembayaranUnit,
 } from "../../lib/unitTataUsaha";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 type PembayaranAntrean = PembayaranUnit & {
   santriNama: string;
@@ -108,7 +109,7 @@ export default function AntreanVerifikasiPembayaran({
         />
 
         {memuat && antrean.length === 0 ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memeriksa antrean pembayaran…</p>
+          <KerangkaDaftar baris={3} className="mt-3" />
         ) : antrean.length === 0 ? (
           <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-persis-900/10 bg-persis-50/50 px-3 py-2.5">
             <span className="grid h-5 w-5 place-items-center rounded-full bg-persis-900 text-white">

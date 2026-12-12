@@ -4,6 +4,7 @@ import { rupiah } from "../../lib/format";
 import { tagihanKategori, type BulanTagihan, type KategoriTagihan as Kategori, type TagihanTataUsaha } from "../../lib/unitTataUsaha";
 import Lembar from "./Lembar";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Jendela tagihan satu kategori. Kategori bulanan ditampilkan per bulan — besaran
@@ -165,9 +166,7 @@ export default function TagihanKategori({
       onTutup={onTutup}
     >
       {memuat && !data ? (
-        <p data-testid="kategori-tagihan-memuat" className="text-[11px] text-ink-400">
-          Memuat tagihan kategori…
-        </p>
+        <KerangkaTabel baris={5} className="mt-3" />
       ) : galat && !data ? (
         <p className="text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
       ) : (

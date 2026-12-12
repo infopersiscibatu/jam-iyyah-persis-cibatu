@@ -15,6 +15,7 @@ import { KepalaKartu } from "../../components/admin/KepalaKartu";
 import Lembar from "./Lembar";
 import { useIstilah } from "../../lib/istilah";
 import { useSesiUnit } from "../../lib/sesiUnit";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Menu Metode Pembayaran: bendahara tata usaha merapikan daftar cara pembayaran yang
@@ -160,7 +161,7 @@ export default function MetodePembayaran() {
         />
 
         {memuat && !data ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat metode pembayaran…</p>
+          <KerangkaDaftar baris={3} className="mt-3" />
         ) : galat && !data ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : daftar.length === 0 ? (

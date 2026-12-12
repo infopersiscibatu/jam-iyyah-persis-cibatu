@@ -12,6 +12,7 @@ import {
   ubahMapelUnit,
   type MapelUnit,
 } from "../../lib/unitNilai";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Menu Mata Pelajaran / Mata Kuliah di Admin Sekolah.
@@ -147,7 +148,7 @@ export default function MataPelajaran() {
         </label>
 
         {memuat ? (
-          <p className="mt-3 text-[11.5px] text-ink-600">Memuat daftar {judulMenu.toLowerCase()}…</p>
+          <KerangkaDaftar baris={4} className="mt-3" />
         ) : disaring.length === 0 ? (
           <p data-testid="mapel-kosong" className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[11px] leading-relaxed text-ink-600">
             {daftar.length === 0

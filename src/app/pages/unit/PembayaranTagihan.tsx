@@ -13,6 +13,7 @@ import {
 import { KepalaKartu } from "../../components/admin/KepalaKartu";
 import Lembar from "./Lembar";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Menu Pembayaran: riwayat pembayaran seluruh peserta didik unit ini, disusun satu nama
@@ -185,7 +186,7 @@ export default function PembayaranTagihan({ onBerubah }: { onBerubah?: () => voi
         />
 
         {memuat && !data ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat pembayaran…</p>
+          <KerangkaDaftar baris={4} className="mt-3" />
         ) : galat && !data ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : daftar.length === 0 ? (

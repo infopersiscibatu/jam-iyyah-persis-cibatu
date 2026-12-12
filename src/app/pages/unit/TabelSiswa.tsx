@@ -4,6 +4,7 @@ import { KepalaKartu } from "../../components/admin/KepalaKartu";
 import { daftarSiswa, type RingkasanSiswa, type SekolahSiswa, type SiswaUnit } from "../../lib/unitSekolah";
 import FormSiswa from "./FormSiswa";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Tabel siswa satu sekolah. Isinya ringkas — nama lengkap, jenjang pendidikan, nama
@@ -118,7 +119,7 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
         </div>
 
         {memuat && siswa.length === 0 ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat daftar {istilah.sebutanKecil}…</p>
+          <KerangkaTabel baris={6} className="mt-3" />
         ) : galat ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : siswa.length === 0 ? (

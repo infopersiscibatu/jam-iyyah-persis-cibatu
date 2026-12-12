@@ -4,6 +4,7 @@ import { rupiah, rupiahSingkat } from "../../lib/format";
 import { LABEL_TAGIHAN, ambilStatistikTataUsaha, type StatistikTataUsaha, type TagihanTataUsaha } from "../../lib/unitTataUsaha";
 import { useIstilah } from "../../lib/istilah";
 import AntreanVerifikasiPembayaran from "./AntreanVerifikasiPembayaran";
+import { KerangkaStatistik } from "../../components/Kerangka";
 
 /**
  * Dashboard Admin Tata Usaha: statistik tagihan sekolah yang sedang masuk —
@@ -140,9 +141,7 @@ export default function StatistikTataUsaha({ versi = 0 }: { versi?: number }) {
 
   if (memuat && !data) {
     return (
-      <p data-testid="tu-memuat" className="mt-4 text-center text-[11.5px] text-ink-400">
-        Memuat statistik tagihan…
-      </p>
+      <KerangkaStatistik className="mt-4" />
     );
   }
 
@@ -204,7 +203,7 @@ export default function StatistikTataUsaha({ versi = 0 }: { versi?: number }) {
       </section>
 
       {/* Angka pokok tagihan */}
-      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Kartu
           testid="tu-kartu-total"
           label="Total tagihan"

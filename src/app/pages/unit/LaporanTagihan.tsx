@@ -12,6 +12,7 @@ import {
   type PilihanLaporan,
   type StatusSelLaporan,
 } from "../../lib/unitTataUsaha";
+import { KerangkaDaftar, KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Menu Laporan Admin Tata Usaha.
@@ -194,7 +195,7 @@ export default function LaporanTagihan() {
           />
 
           {memuatPilihan && pilihan.length === 0 ? (
-            <p className="mt-3 text-[11px] text-ink-400">Memuat daftar laporan…</p>
+            <KerangkaDaftar baris={4} className="mt-3" />
           ) : galatPilihan ? (
             <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galatPilihan}</p>
           ) : pilihan.length === 0 ? (
@@ -389,7 +390,7 @@ export default function LaporanTagihan() {
         ) : null}
 
         {memuat && baris.length === 0 ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat laporan…</p>
+          <KerangkaTabel baris={6} className="mt-3" />
         ) : galat ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : baris.length === 0 ? (

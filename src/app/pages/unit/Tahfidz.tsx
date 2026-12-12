@@ -13,6 +13,7 @@ import {
   terbitkanTahfidzUnit,
   type MuatanNilai,
 } from "../../lib/unitNilai";
+import { KerangkaKartu } from "../../components/Kerangka";
 
 /**
  * Menu Tahfidz di Admin Sekolah.
@@ -178,7 +179,7 @@ export default function Tahfidz() {
 
       {pilih && memuat ? (
         <section className="rounded-2xl border border-black/[0.08] bg-white p-4">
-          <p className="text-[11.5px] text-ink-600">Memuat catatan tahfidz {pilih.nama}…</p>
+          <KerangkaKartu baris={3} />
         </section>
       ) : null}
 

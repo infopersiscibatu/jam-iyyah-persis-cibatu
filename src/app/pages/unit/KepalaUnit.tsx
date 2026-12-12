@@ -87,7 +87,7 @@ export default function KepalaUnit({
   return (
     <>
       <header data-testid="unit-header" className="sticky top-0 z-30 bg-persis-900 text-white">
-        <div className="mx-auto flex w-full max-w-[620px] items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-[620px] lg:max-w-[1160px] items-center gap-3 px-4 py-3">
           <button
             type="button"
             data-testid="unit-hamburger"

@@ -14,6 +14,7 @@ import {
 } from "../../lib/unitSekolah";
 import Lembar from "./Lembar";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Menu Alumni: menampung siswa yang sudah lulus. Siswa yang dinyatakan alumni dari
@@ -263,7 +264,7 @@ export default function TabelAlumni() {
         />
 
         {memuat && alumni.length === 0 ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat daftar alumni…</p>
+          <KerangkaTabel baris={6} className="mt-3" />
         ) : galat ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : alumni.length === 0 ? (

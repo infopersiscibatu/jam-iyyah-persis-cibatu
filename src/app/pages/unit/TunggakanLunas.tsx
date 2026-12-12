@@ -10,6 +10,7 @@ import { KepalaKartu } from "../../components/admin/KepalaKartu";
 import PopupTagihanSiswa from "./PopupTagihanSiswa";
 import RiwayatLulusan from "./RiwayatLulusan";
 import { useIstilah } from "../../lib/istilah";
+import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
  * Menu Tunggakan & Lunas: laporan tagihan untuk peserta didik yang sudah dinyatakan
@@ -181,7 +182,7 @@ export default function TunggakanLunas({ onBerubah }: { onBerubah?: () => void }
         />
 
         {memuat && !data ? (
-          <p className="mt-3 text-[11px] text-ink-400">Memuat laporan tagihan…</p>
+          <KerangkaTabel baris={6} className="mt-3" />
         ) : galat && !data ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : (
