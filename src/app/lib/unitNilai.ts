@@ -126,24 +126,34 @@ export type MapelUnit = {
   nama: string;
   kode: string;
   kelompok: string;
+  /** Program studi (jurusan) pemilik mata kuliah; kosong bila jenjang tanpa jurusan. */
+  jurusanId: string;
+  jurusan: string;
   aktif: boolean;
   /** Berapa nilai yang sudah memakai mata pelajaran ini di unit ini. */
   jumlahNilai: number;
   jumlahTerbit: number;
 };
 
+export type ProgramMapel = { id: string; nama: string };
+
 export type JawabanMapel = {
   ok: boolean;
   mapel: MapelUnit[];
+  /** Program studi pada jenjang unit ini — wajib dipilih sebelum mata kuliah didata. */
+  jurusan?: ProgramMapel[];
   pesan?: string;
 };
 
 export const daftarMapelUnit = () => mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel");
 
-export const tambahMapelUnit = (isian: { nama: string; kode?: string; kelompok?: string }) =>
+export const tambahMapelUnit = (isian: { nama: string; kode?: string; kelompok?: string; jurusanId?: string }) =>
   mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel", { method: "POST", body: JSON.stringify(isian) });
 
-export const ubahMapelUnit = (id: string, isian: { nama: string; kode?: string; kelompok?: string; aktif?: boolean }) =>
+export const ubahMapelUnit = (
+  id: string,
+  isian: { nama: string; kode?: string; kelompok?: string; aktif?: boolean; jurusanId?: string },
+) =>
   mintaUnit<JawabanMapel>(`/api/unit/sekolah/mapel/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(isian),
