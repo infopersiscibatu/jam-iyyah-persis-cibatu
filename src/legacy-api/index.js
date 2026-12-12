@@ -27,6 +27,7 @@ import __m23 from "./ruang-donasi.js";
 import __m24 from "./ruang-perangkat.js";
 import __m25 from "./ruang-kelas.js";
 import __m26 from "./ruang-aplikasi.js";
+import __m27 from "./ruang-unit-kampus.js";
 /**
  * Layanan PC PERSIS Cibatu: notifikasi push, database, dan penyimpanan berkas.
  *
@@ -64,6 +65,7 @@ const pasangRuteDonasi = __m23;
 const pasangRutePerangkat = __m24;
 const pasangRuteUnitKelas = __m25;
 const pasangRuteAplikasi = __m26;
+const pasangRuteKampus = __m27;
 
 const PORT = Number(process.env.PORT || 8080);
 const PUSH_TOKEN = process.env.PUSH_TOKEN || "";
@@ -351,6 +353,8 @@ pasangRuteUnitSekolah(app, { tanya, push });
 pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBulanan });
 /* Kelas (rombel): dipakai panel Admin Sekolah dan rekap tagihan per kelas di Tata Usaha. */
 pasangRuteUnitKelas(app, { tanya });
+/* Data kampus (program studi, dosen, staf) — butuh sesi unit, jadi dipasang setelah penjagaUnit. */
+pasangRuteKampus(app, { tanya });
 pasangRuteZis(app, { tanya });
 pasangRuteWali(app, { tanya, storage, push, tagihanBulanan });
 
