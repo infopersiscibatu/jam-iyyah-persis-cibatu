@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../Icons";
 import { useIstilah } from "../../lib/istilah";
 import { daftarSiswa, labelStatusSiswa, type SiswaUnit } from "../../lib/unitSekolah";
+import { KerangkaDaftar } from "../Kerangka";
 
 /**
  * Pemilih peserta didik untuk halaman unit (Nilai dan Tahfidz).
@@ -72,7 +73,7 @@ export default function PemilihPeserta({
       ) : null}
 
       {memuat ? (
-        <p className="mt-3 text-[11.5px] text-ink-600">Memuat daftar {t.sebutanKecil}…</p>
+        <KerangkaDaftar baris={4} className="mt-3" />
       ) : siswa.length === 0 ? (
         <p data-testid={`${testid}-kosong`} className="mt-3 text-[11.5px] text-ink-600">
           Tidak ada {t.sebutanKecil} yang cocok dengan pencarian.
