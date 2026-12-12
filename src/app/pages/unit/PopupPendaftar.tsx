@@ -5,12 +5,14 @@ import { tanggalJam, tanggalLengkap } from "../../lib/format";
 import { beritahu, mintaKonfirmasi } from "../../lib/notifikasiAdmin";
 import {
   detailPendaftar,
+  hapusPendaftar,
   LABEL_STATUS,
   simpanDataPendaftar,
   ubahStatusPendaftar,
   type PendaftarLengkap,
   type StatusPendaftar,
 } from "../../lib/unitSpmb";
+import { hapusSiswa } from "../../lib/unitSekolah";
 import { useIstilah } from "../../lib/istilah";
 import { KerangkaKartu } from "../../components/Kerangka";
 
@@ -52,7 +54,7 @@ export default function PopupPendaftar({
   const [data, setData] = useState<PendaftarLengkap | null>(null);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
-  const [sibuk, setSibuk] = useState<StatusPendaftar | "catatan" | null>(null);
+  const [sibuk, setSibuk] = useState<StatusPendaftar | "catatan" | "hapus" | null>(null);
   const [catatan, setCatatan] = useState("");
   const [hasil, setHasil] = useState<{ tipe: "sukses" | "galat"; teks: string } | null>(null);
 
@@ -105,12 +107,17 @@ export default function PopupPendaftar({
     try {
       const jawab = await ubahStatusPendaftar(data.id, status, catatan.trim() ? catatan.trim() : undefined);
       setData({ ...data, status });
-      const tambahan =
-        jawab.santri?.ditambah
-          ? ` Datanya sudah masuk ke daftar ${istilah.sebutanKecil}.`
-          : jawab.santri?.dicabut
-            ? ` Datanya dicabut dari daftar ${istilah.sebutanKecil}.`
-            : "";
+      const ikut = [
+        jawab.santri?.tagihan ? `${jawab.santri.tagihan} tagihan` : "",
+        jawab.santri?.pembayaran ? `${jawab.santri.pembayaran} riwayat pembayaran` : "",
+      ].filter(Boolean);
+      const tambahan = jawab.santri?.ditambah
+        ? ` Datanya sudah masuk ke daftar ${istilah.sebutanKecil}.`
+        : jawab.santri?.dicabut
+          ? ` Datanya dicabut dari daftar ${istilah.sebutanKecil}` +
+            (ikut.length > 0 ? ` beserta ${ikut.join(" dan ")}` : "") +
+            "."
+          : ` Tidak ada data ${istilah.sebutanKecil} yang tercabut dari pendaftaran ini.`;
       beritahu("sukses", `${data.nama} ditandai ${LABEL_STATUS[status].toLowerCase()}.${tambahan}`);
       onBerubah?.();
     } catch (e) {
@@ -132,6 +139,58 @@ export default function PopupPendaftar({
     } catch (e) {
       setHasil({ tipe: "galat", teks: e instanceof Error ? e.message : "Catatan gagal disimpan." });
     } finally {
+      setSibuk(null);
+    }
+  };
+
+  /**
+   * Hapus data pendaftaran yang sudah tidak berjalan. Server ikut membersihkan data
+   * peserta didik, tagihannya, dan seluruh riwayat pembayarannya.
+   */
+  const hapus = async () => {
+    if (!data) return;
+    const lanjut = await mintaKonfirmasi(
+      `Hapus data pendaftaran ${data.nama}? Data ${istilah.sebutanKecil}, tagihan, dan riwayat pembayarannya ikut ` +
+        "terhapus dan tidak bisa dikembalikan.",
+      { judul: "Hapus data pendaftaran", nada: "bahaya", labelYa: "Ya, hapus permanen" },
+    );
+    if (!lanjut) return;
+    setSibuk("hapus");
+    setHasil(null);
+    try {
+      const jawab = await hapusPendaftar(data.id);
+      let pesan = jawab.pesan;
+
+      /*
+       * Bila nama yang sama masih tercatat sebagai peserta didik lain (misalnya pernah
+       * dientri manual petugas), tagihan dan riwayat pembayarannya bisa tertinggal di
+       * dashboard Tata Usaha. Petugas ditawari menghapusnya sekalian — tidak pernah
+       * otomatis, supaya data sekolah tidak hilang tanpa persetujuan.
+       */
+      if (jawab.kembar.length > 0) {
+        const nama = jawab.kembar.map((k) => k.nama).join(", ");
+        const juga = await mintaKonfirmasi(
+          `Pendaftaran ${data.nama} sudah dihapus. Masih ada ${jawab.kembar.length} data ${istilah.sebutanKecil} ` +
+            `bernama sama di Admin Sekolah (${nama}). Hapus juga? Tagihan dan riwayat pembayarannya ikut terhapus.`,
+          { judul: "Data bernama sama", nada: "tanya", labelYa: "Ya, hapus juga" },
+        );
+        if (juga) {
+          for (const kembar of jawab.kembar) {
+            try {
+              const hasil = await hapusSiswa(kembar.id);
+              pesan = hasil.pesan || pesan;
+            } catch {
+              /* Bila sudah tidak ada, tidak perlu menghentikan proses. */
+            }
+          }
+        }
+      }
+
+      beritahu("sukses", pesan);
+      onBerubah?.();
+      onTutup();
+    } catch (e) {
+      setHasil({ tipe: "galat", teks: e instanceof Error ? e.message : "Data pendaftar gagal dihapus." });
       setSibuk(null);
     }
   };
@@ -310,6 +369,27 @@ export default function PopupPendaftar({
                 ) : null}
               </div>
             </div>
+
+            {data.status === "ditolak" || data.status === "batal" ? (
+              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-3" data-testid="popup-hapus-blok">
+                <p className="text-[10px] font-bold tracking-[0.1em] text-rose-700 uppercase">Hapus data pendaftaran</p>
+                <p className="mt-1 text-justify text-[10.5px] leading-relaxed text-ink-600">
+                  Pendaftaran ini sudah {LABEL_STATUS[data.status].toLowerCase()}. Menghapusnya akan membuang data
+                  pendaftaran beserta data {istilah.sebutanKecil}, tagihan, dan riwayat pembayaran yang pernah
+                  tercatat untuknya — sehingga angkanya hilang dari dashboard SPMB, Sekolah, dan Tata Usaha.
+                </p>
+                <button
+                  type="button"
+                  data-testid="popup-hapus"
+                  disabled={sibuk !== null}
+                  onClick={() => void hapus()}
+                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-full bg-rose-700 py-2.5 text-[11.5px] font-semibold text-white disabled:opacity-50"
+                >
+                  <Icon name="trash" className="h-[15px] w-[15px]" />
+                  {sibuk === "hapus" ? "Menghapus…" : "Hapus data pendaftar"}
+                </button>
+              </div>
+            ) : null}
           </>
         )}
       </div>
