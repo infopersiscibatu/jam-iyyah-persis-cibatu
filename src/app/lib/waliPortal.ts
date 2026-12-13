@@ -81,11 +81,33 @@ export type MetodeWali = {
 /** Satu baris nilai rapor yang sudah diterbitkan petugas. */
 export type NilaiWali = {
   id: string;
+  /** Id mata kuliah, dipakai mencocokkan nilai dengan daftar mata kuliah per semester. */
+  mapelId: string;
   mapel: string;
+  /** Semester mata kuliah menurut menu Mata Kuliah (0 bila belum diisi petugas). */
+  mapelSemester: number;
   nilai: number;
   predikat: string;
   semester: string;
   terbitPada: string | null;
+};
+
+/** Satu mata kuliah pada kurikulum program studi mahasiswa (menu Mata Kuliah). */
+export type MapelWali = {
+  id: string;
+  nama: string;
+  /** Semester mata kuliah, 0 bila belum diisi petugas. */
+  semester: number;
+};
+
+/** Lingkup kuliah mahasiswa: dipakai kartu semester 1–8 di halaman nilai portal. */
+export type KuliahWali = {
+  /** true bila jenjangnya kampus (punya semester & program studi). */
+  kampus: boolean;
+  /** Semester mahasiswa saat ini, dibaca dari kelasnya di menu Kelas. */
+  semester: number | null;
+  /** Nama program studi mahasiswa. */
+  prodi: string;
 };
 
 /** Catatan hafalan yang sudah diterbitkan petugas. */
@@ -122,6 +144,10 @@ export type DataWali = {
   metode: MetodeWali[];
   /** Nilai rapor yang sudah diterbitkan; kosong berarti belum ada yang terbit. */
   nilai: NilaiWali[];
+  /** Kurikulum program studi mahasiswa untuk kartu semester (kosong di sekolah). */
+  mapel?: MapelWali[];
+  /** Lingkup kuliah: semester mahasiswa & program studinya. */
+  kuliah?: KuliahWali;
   rataNilai: number;
   /** Catatan setoran hafalan yang sudah diterbitkan. */
   tahfidz: {
@@ -186,10 +212,13 @@ async function mintaWali<T>(jalur: string, opsi: RequestInit = {}): Promise<T> {
 }
 
 export const masukWali = async (pin: string) => {
-  const jawab = await mintaWali<{ ok: boolean; token: string; santri: SantriWali }>("/api/wali/masuk", {
-    method: "POST",
-    body: JSON.stringify({ pin }),
-  });
+  const jawab = await mintaWali<{ ok: boolean; token: string; santri: SantriWali }>(
+    "/api/wali/masuk",
+    {
+      method: "POST",
+      body: JSON.stringify({ pin }),
+    },
+  );
   simpanToken(jawab.token);
   return jawab;
 };
@@ -264,7 +293,9 @@ export const ujiNotifikasiWali = () =>
 
 /** Hapus foto profil sehingga portal kembali memakai inisial nama. */
 export async function hapusFotoWali() {
-  return mintaWali<{ ok: boolean; foto: string; santri: SantriWali }>("/api/wali/foto", { method: "DELETE" });
+  return mintaWali<{ ok: boolean; foto: string; santri: SantriWali }>("/api/wali/foto", {
+    method: "DELETE",
+  });
 }
 
 export const kirimSetoran = async (isian: {
@@ -274,8 +305,11 @@ export const kirimSetoran = async (isian: {
   bukti?: { nama: string; tipe: string; data: string } | null;
 }) => {
   const bukti = isian.bukti ? await siapkanKiriman(isian.bukti) : isian.bukti;
-  return mintaWali<{ ok: boolean; jumlah: number; nominal: number; pesan: string }>("/api/wali/bayar", {
-    method: "POST",
-    body: JSON.stringify({ ...isian, bukti }),
-  });
+  return mintaWali<{ ok: boolean; jumlah: number; nominal: number; pesan: string }>(
+    "/api/wali/bayar",
+    {
+      method: "POST",
+      body: JSON.stringify({ ...isian, bukti }),
+    },
+  );
 };
