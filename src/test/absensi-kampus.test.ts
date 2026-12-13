@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import pasangRuteAbsensiKampus from "../legacy-api/ruang-absensi-kampus.js";
 
 /**
- * Uji alur absensi kampus: satu orang yang terdaftar sebagai dosen sekaligus staf
- * harus tercatat pada kedua barisnya sekali absen.
+ * Uji alur absensi kampus tanpa wajah: pilih nama pada dropdown dosen/staf, pilih mode
+ * (offline atau online), tekan Absen. Satu nama yang ada di kedua daftar tercatat dua kali.
  */
 
-const SIDIK = Array.from({ length: 128 }, (_, i) => i / 128);
-
 type Baris = Record<string, unknown>;
+
+type Orang = { jenis: "dosen" | "staf"; id: string; nama: string };
 
 function buatApp() {
   const rute: Record<string, (req: unknown, res: unknown) => Promise<unknown>> = {};
@@ -40,133 +40,184 @@ function buatApp() {
   };
 }
 
-function buatTanya(opsi: { orang: { jenis: string; id: string; nama: string }[]; denganWajah?: boolean }) {
-  const tersimpan = new Set<string>();
-  const inserts: { jenis: string; orang_id: string }[] = [];
+function buatTanya(opsi: { orang: Orang[]; izinkanAlter?: boolean }) {
+  /** Catatan kehadiran yang tersimpan: kunci "jenis:id:tanggal". */
+  const tersimpan = new Map<string, { id: string; jenis: string; nama: string; mode: string; jam: string }>();
+  const inserts: { jenis: string; id: string; mode: string | null }[] = [];
+  const alter: string[] = [];
+  let urutan = 0;
 
   const tanya = async (sql: string, nilai: unknown[] = []) => {
     const teks = String(sql).replace(/\s+/g, " ").trim();
 
+    if (teks.startsWith("alter table absensi_kampus")) {
+      alter.push(teks);
+      if (opsi.izinkanAlter === false) throw new Error("permission denied for table absensi_kampus");
+      return { rows: [] };
+    }
     if (teks.includes("from unit_pendidikan u")) {
       return { rows: [{ id: "unit-1", nama: "STAI PERSIS Cibatu" }] };
     }
     if (teks.startsWith("select (now() at time zone 'Asia/Jakarta')::date::text as tanggal")) {
       return { rows: [{ tanggal: "2026-05-12", jam: "07:12" }] };
     }
-    if (teks.includes("then 'dosen' as jenis, id, nama, wajah")) {
-      return { rows: [] };
+    if (teks.includes("from unit_dosen where unit_id = $1 order by coalesce(urutan, 0), nama")) {
+      return { rows: opsi.orang.filter((o) => o.jenis === "dosen").map((o) => ({ id: o.id, nama: o.nama })) };
     }
-    if (teks.includes("select 'dosen' as jenis, id, nama, wajah from unit_dosen where unit_id = $1 and wajah is not null")) {
-      return {
-        rows: opsi.denganWajah === false
-          ? []
-          : opsi.orang.map((o) => ({ jenis: o.jenis, id: o.id, nama: o.nama, wajah: SIDIK })),
-      };
-    }
-    if (teks.includes("select q.jenis, q.id, q.nama")) {
-      return { rows: opsi.orang.map((o) => ({ jenis: o.jenis, id: o.id, nama: o.nama })) };
+    if (teks.includes("from unit_staf where unit_id = $1 order by nama")) {
+      return { rows: opsi.orang.filter((o) => o.jenis === "staf").map((o) => ({ id: o.id, nama: o.nama })) };
     }
     if (teks.startsWith("insert into absensi_kampus")) {
+      const pakaiMode = teks.includes("mode");
       const jenis = String(nilai[1]);
       const orangId = String(nilai[2]);
-      const kunci = `${jenis}:${orangId}`;
-      inserts.push({ jenis, orang_id: orangId });
+      const mode = pakaiMode ? String(nilai[4]) : null;
+      const kunci = `${jenis}:${orangId}:2026-05-12`;
+      inserts.push({ jenis, id: orangId, mode });
       if (tersimpan.has(kunci)) return { rows: [] };
-      tersimpan.add(kunci);
-      return { rows: [{ id: String(tersimpan.size), jam: "07:12" }] };
+      urutan += 1;
+      tersimpan.set(kunci, {
+        id: String(urutan),
+        jenis,
+        nama: String(nilai[3]),
+        mode: mode ?? "offline",
+        jam: "07:12",
+      });
+      return { rows: [{ id: String(urutan), jam: "07:12" }] };
     }
     if (teks.startsWith("select to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam")) {
-      const kunci = `${String(nilai[1])}:${String(nilai[2])}`;
-      return { rows: tersimpan.has(kunci) ? [{ jam: "07:12" }] : [] };
+      const kunci = `${String(nilai[1])}:${String(nilai[2])}:2026-05-12`;
+      const ada = tersimpan.get(kunci);
+      return { rows: ada ? [{ jam: ada.jam, mode: teks.includes("mode") ? ada.mode : null }] : [] };
     }
     if (teks.includes("from absensi_kampus a")) {
       return {
-        rows: [...tersimpan].map((k, i) => {
-          const [jenis, orangId] = k.split(":");
-          const orang = opsi.orang.find((o) => o.jenis === jenis && String(o.id) === orangId);
-          return { id: String(i + 1), nama: orang?.nama ?? "", jenis, skor: 0, jam: "07:12" };
-        }),
+        rows: [...tersimpan.values()].map((c) => ({
+          id: c.id,
+          nama: c.nama,
+          jenis: c.jenis,
+          mode: teks.includes("a.mode") ? c.mode : null,
+          jam: c.jam,
+        })),
       };
-    }
-    if (teks.includes("(select count(*)::int from unit_dosen")) {
-      return { rows: [{ dosen: 1, staf: 1, dosen_wajah: 1, staf_wajah: 0 }] };
     }
     throw new Error(`SQL belum ditangani uji: ${teks.slice(0, 90)}`);
   };
 
-  return { tanya, inserts, tersimpan };
+  return { tanya, inserts, alter, tersimpan };
 }
 
-describe("absensi kampus", () => {
-  it("satu absen mengisi baris dosen dan staf bila namanya ada di keduanya", async () => {
+const satuDosenSatuStafSama: Orang[] = [
+  { jenis: "dosen", id: "d1", nama: "Ahmad Fauzi" },
+  { jenis: "staf", id: "s1", nama: "Ahmad Fauzi, S.Pd." },
+];
+
+describe("absensi kampus tanpa wajah", () => {
+  it("menyiapkan dua pilihan (dosen dan staf) beserta daftar hadir hari ini", async () => {
+    const { app, panggil } = buatApp();
+    const { tanya, alter } = buatTanya({
+      orang: [...satuDosenSatuStafSama, { jenis: "staf", id: "s2", nama: "Neng Yuliasari" }],
+    });
+    pasangRuteAbsensiKampus(app, { tanya });
+
+    const jawab = await panggil("GET /api/absensi/kampus", {});
+
+    expect(jawab.kode).toBeUndefined();
+    expect(jawab.body?.dosen).toEqual([{ id: "d1", nama: "Ahmad Fauzi" }]);
+    expect(jawab.body?.staf).toEqual([
+      { id: "s1", nama: "Ahmad Fauzi, S.Pd." },
+      { id: "s2", nama: "Neng Yuliasari" },
+    ]);
+    expect(jawab.body?.terdaftar).toEqual({ dosen: 1, staf: 2 });
+    expect(jawab.body?.modeTersedia).toBe(true);
+    expect(alter.length).toBe(1);
+  });
+
+  it("satu kali absen mengisi kolom dosen dan staf bila namanya ada di keduanya", async () => {
+    const { app, panggil } = buatApp();
+    const { tanya, inserts } = buatTanya({ orang: satuDosenSatuStafSama });
+    pasangRuteAbsensiKampus(app, { tanya });
+
+    const jawab = await panggil("POST /api/absensi/kampus", {
+      body: { dosenId: "d1", mode: "online" },
+    });
+
+    expect(jawab.kode).toBeUndefined();
+    expect(jawab.body?.mode).toBe("online");
+    expect((jawab.body?.tercatat as Baris[]).map((c) => c.jenis)).toEqual(["dosen", "staf"]);
+    expect(String(jawab.body?.pesan)).toContain("sebagai dosen dan staf");
+    expect(inserts.map((i) => i.mode)).toEqual(["online", "online"]);
+    expect((jawab.body?.hariIni as Baris[]).length).toBe(2);
+  });
+
+  it("dosen dan staf yang berbeda dicatat masing-masing, offline lewat ceklis", async () => {
     const { app, panggil } = buatApp();
     const { tanya, inserts } = buatTanya({
       orang: [
         { jenis: "dosen", id: "d1", nama: "Ahmad Fauzi" },
-        { jenis: "staf", id: "s1", nama: "Ahmad  Fauzi" },
+        { jenis: "staf", id: "s2", nama: "Neng Yuliasari" },
       ],
     });
     pasangRuteAbsensiKampus(app, { tanya });
 
-    const jawab = await panggil("POST /api/absensi/kampus", { body: { sidik: SIDIK } });
+    const jawab = await panggil("POST /api/absensi/kampus", {
+      body: { dosenId: "d1", stafId: "s2", mode: "offline" },
+    });
 
-    expect(jawab.kode).toBeUndefined();
-    expect(jawab.body?.cocok).toBe(true);
-    expect(jawab.body?.sudah).toBe(false);
-    expect(jawab.body?.jenisTercatat).toEqual(["dosen", "staf"]);
-    expect(String(jawab.body?.pesan)).toContain("dosen dan staf");
     expect(inserts.map((i) => i.jenis)).toEqual(["dosen", "staf"]);
-    expect((jawab.body?.hariIni as unknown[]).length).toBe(2);
+    expect(inserts.every((i) => i.mode === "offline")).toBe(true);
+    expect(String(jawab.body?.pesan)).toContain("tercatat offline");
+    const hariIni = jawab.body?.hariIni as Baris[];
+    expect(hariIni.every((h) => h.mode === "offline")).toBe(true);
   });
 
   it("absen kedua tidak menggandakan catatan", async () => {
     const { app, panggil } = buatApp();
-    const { tanya, inserts } = buatTanya({
-      orang: [
-        { jenis: "dosen", id: "d1", nama: "Ahmad Fauzi" },
-        { jenis: "staf", id: "s1", nama: "Ahmad Fauzi" },
-      ],
-    });
+    const { tanya } = buatTanya({ orang: satuDosenSatuStafSama });
     pasangRuteAbsensiKampus(app, { tanya });
 
-    await panggil("POST /api/absensi/kampus", { body: { sidik: SIDIK } });
-    const kedua = await panggil("POST /api/absensi/kampus", { body: { sidik: SIDIK } });
+    await panggil("POST /api/absensi/kampus", { body: { dosenId: "d1", mode: "offline" } });
+    const kedua = await panggil("POST /api/absensi/kampus", { body: { dosenId: "d1", mode: "online" } });
 
-    expect(kedua.body?.sudah).toBe(true);
-    expect(String(kedua.body?.pesan)).toContain("sudah absen");
-    expect(kedua.body?.jenisTercatat).toEqual(["dosen", "staf"]);
-    /* Percobaan kedua tetap menyisipkan untuk kedua jenis, tetapi basis data menolaknya. */
-    expect(inserts.length).toBe(4);
+    expect(kedua.body?.tercatat).toEqual([]);
+    expect((kedua.body?.ulang as Baris[]).map((c) => c.jenis)).toEqual(["dosen", "staf"]);
+    expect(String(kedua.body?.pesan)).toContain("sudah absen hari ini");
+    /* Mode yang tercatat pertama tidak berubah walau pilihan kedua berbeda. */
+    expect((kedua.body?.ulang as Baris[]).every((c) => c.mode === "offline")).toBe(true);
   });
 
-  it("orang yang hanya terdaftar sebagai dosen tetap satu baris", async () => {
+  it("menolak isian yang tidak lengkap atau mode yang tidak dikenal", async () => {
     const { app, panggil } = buatApp();
-    const { tanya } = buatTanya({ orang: [{ jenis: "dosen", id: "d1", nama: "Siti Aminah" }] });
+    const { tanya } = buatTanya({ orang: satuDosenSatuStafSama });
     pasangRuteAbsensiKampus(app, { tanya });
 
-    const jawab = await panggil("POST /api/absensi/kampus", { body: { sidik: SIDIK } });
+    const kosong = await panggil("POST /api/absensi/kampus", { body: { mode: "offline" } });
+    expect(kosong.kode).toBe(400);
+    expect(String(kosong.body?.pesan)).toContain("Pilih minimal satu nama");
 
-    expect(jawab.body?.jenisTercatat).toEqual(["dosen"]);
-    expect(String(jawab.body?.pesan)).toContain("sebagai dosen");
-    expect((jawab.body?.hariIni as unknown[]).length).toBe(1);
+    const modeSalah = await panggil("POST /api/absensi/kampus", {
+      body: { dosenId: "d1", mode: "daring" },
+    });
+    expect(modeSalah.kode).toBe(400);
+
+    const orangAsing = await panggil("POST /api/absensi/kampus", {
+      body: { dosenId: "d9", mode: "offline" },
+    });
+    expect(orangAsing.kode).toBe(404);
   });
 
-  it("nama yang ditulis dengan gelar tetap dikenali sebagai orang yang sama", async () => {
+  it("tetap mencatat bila kolom mode belum bisa ditambahkan", async () => {
     const { app, panggil } = buatApp();
-    const { tanya } = buatTanya({
-      orang: [
-        { jenis: "dosen", id: "d1", nama: "Ahmad Fauzi" },
-        { jenis: "staf", id: "s1", nama: "Dr. Ahmad Fauzi, M.Pd." },
-        /* Orang lain yang namanya berbeda tidak ikut tercatat. */
-        { jenis: "staf", id: "s2", nama: "Ahmad Fauzan" },
-      ],
-    });
+    const { tanya, inserts } = buatTanya({ orang: satuDosenSatuStafSama, izinkanAlter: false });
     pasangRuteAbsensiKampus(app, { tanya });
 
-    const jawab = await panggil("POST /api/absensi/kampus", { body: { sidik: SIDIK } });
+    const jawab = await panggil("POST /api/absensi/kampus", {
+      body: { dosenId: "d1", mode: "online" },
+    });
 
-    expect(jawab.body?.jenisTercatat).toEqual(["dosen", "staf"]);
-    const hadir = jawab.body?.hariIni as { nama: string }[];
-    expect(hadir.map((h) => h.nama)).toEqual(["Ahmad Fauzi", "Dr. Ahmad Fauzi, M.Pd."]);
+    expect(jawab.kode).toBeUndefined();
+    expect(jawab.body?.modeTersimpan).toBe(false);
+    expect(inserts.every((i) => i.mode === null)).toBe(true);
+    expect((jawab.body?.tercatat as Baris[]).every((c) => c.mode === "offline")).toBe(true);
   });
 });
