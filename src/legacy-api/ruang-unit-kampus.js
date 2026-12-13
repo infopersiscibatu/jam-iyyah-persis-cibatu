@@ -1,5 +1,6 @@
 // @ts-nocheck
 import __m0 from "./lib/unit.js";
+import __mNama from "./lib/namaOrang.js";
 
 /**
  * Rute halaman Admin Kampus (unit perguruan tinggi):
@@ -605,7 +606,22 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
         order by nama`,
       [unitId],
     );
-    return { dosen: dosen.rows, staf: staf.rows };
+
+    /* Satu orang bisa terdaftar sebagai dosen sekaligus staf (dua baris, dua id).
+       Barisnya ditandai `ganda` supaya tampilan bisa menjelaskan bahwa satu kali absen
+       mengisi kedua baris itu. Nama disamakan dengan aturan lib/namaOrang.js, jadi
+       "Ahmad Fauzi" di daftar dosen tetap cocok dengan "Ahmad Fauzi, S.Pd." di daftar staf. */
+    const tandai = (daftar, lain) =>
+      daftar.map((o) => ({ ...o, ganda: __mNama.adaNamaSama(lain, o.nama) }));
+
+    const dosenBertanda = tandai(dosen.rows, staf.rows);
+    const stafBertanda = tandai(staf.rows, dosen.rows);
+    return {
+      dosen: dosenBertanda,
+      staf: stafBertanda,
+      /** Jumlah orang pada daftar dosen yang namanya juga ada di daftar staf. */
+      ganda: dosenBertanda.filter((o) => o.ganda).length,
+    };
   };
 
   const rekapAbsensiBulan = async (unitId, bulan) => {
@@ -640,6 +656,8 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
           id: String(o.id),
           nama: o.nama ?? "",
           punyaWajah: Boolean(o.punya_wajah),
+          /** Namanya juga terdaftar pada daftar dosen/staf yang lain. */
+          ganda: Boolean(o.ganda),
           /** Tanggal (1–31) → catatan kehadiran pada tanggal itu. */
           hari: isi,
           total: Object.keys(isi).length,
@@ -669,6 +687,8 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
         hadirDosen: dosen.filter((o) => o.total > 0).length,
         hadirStaf: staf.filter((o) => o.total > 0).length,
         catatan: rows.length,
+        /** Jumlah orang yang terdaftar sebagai dosen sekaligus staf. */
+        ganda: orang.ganda ?? 0,
       },
     };
   };

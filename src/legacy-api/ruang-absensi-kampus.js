@@ -9,6 +9,8 @@
  *
  * Semua rute di bawah publik (tanpa PIN), karena dipakai layar absensi di kampus.
  */
+import __mNama from "./lib/namaOrang.js";
+
 const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
   /** Jarak maksimum agar dua wajah dianggap orang yang sama (0 = identik). */
   const BATAS_JARAK = 0.5;
@@ -21,6 +23,43 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
     if (!Array.isArray(nilai) || nilai.length !== PANJANG_SIDIK) return null;
     const angka = nilai.map((x) => Number(x));
     return angka.every((x) => Number.isFinite(x)) ? angka : null;
+  };
+
+  /** Sebutan peran: ["dosen", "staf"] → "dosen dan staf". */
+  const sebutanPeran = (jenis) => {
+    const unik = [...new Set(jenis.map((j) => (j === "staf" ? "staf" : "dosen")))];
+    if (unik.length === 0) return "dosen";
+    if (unik.length === 1) return unik[0];
+    return `${unik.slice(0, -1).join(", ")} dan ${unik[unik.length - 1]}`;
+  };
+
+  /**
+   * Semua baris dosen/staf di unit ini yang namanya sama dengan orang yang dikenali.
+   *
+   * Satu orang bisa didata dua kali di kampus: sekali di menu Dosen, sekali di menu Staf.
+   * Keduanya punya id sendiri, jadi kehadirannya perlu dicatat pada keduanya. Baris yang
+   * wajahnya dikenali ditaruh paling depan.
+   */
+  const orangSetara = async (unitId, orang) => {
+    const { rows } = await tanya(
+      `select q.jenis, q.id, q.nama
+         from (select 'dosen' as jenis, id, nama from unit_dosen where unit_id = $1
+               union all
+               select 'staf' as jenis, id, nama from unit_staf where unit_id = $1) q`,
+      [unitId],
+    );
+
+    const semua = [];
+    const kunci = (r) => `${r.jenis}:${r.id}`;
+    /* Baris yang dikenali selalu ikut, walau namanya tersimpan berbeda sedikit. */
+    semua.push({ jenis: orang.jenis, id: orang.id, nama: orang.nama });
+    for (const r of rows) {
+      if (kunci(r) === kunci(orang)) continue;
+      if (!__mNama.namaSama(r.nama, orang.nama)) continue;
+      if (semua.some((s) => kunci(s) === kunci(r))) continue;
+      semua.push({ jenis: r.jenis, id: r.id, nama: r.nama });
+    }
+    return semua;
   };
 
   const jarakSidik = (a, b) => {
@@ -154,31 +193,49 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
       }
 
       const orang = terbaik.baris;
-      const masuk = await satu(
-        `insert into absensi_kampus (unit_id, jenis, orang_id, nama, skor)
-         values ($1, $2, $3, $4, $5)
-         on conflict (unit_id, jenis, orang_id, tanggal) do nothing
-         returning id, to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam`,
-        [unit.id, orang.jenis, orang.id, orang.nama, Number(terbaik.jarak.toFixed(4))],
-      );
+      const skor = Number(terbaik.jarak.toFixed(4));
 
-      if (!masuk) {
-        const sudah = await satu(
+      /* Catat kehadiran untuk setiap baris bernama sama (dosen sekaligus staf). */
+      const setara = await orangSetara(unit.id, orang);
+      const baru = [];
+      const sudahAda = [];
+      for (const o of setara) {
+        const masuk = await satu(
+          `insert into absensi_kampus (unit_id, jenis, orang_id, nama, skor)
+           values ($1, $2, $3, $4, $5)
+           on conflict (unit_id, jenis, orang_id, tanggal) do nothing
+           returning id, to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam`,
+          [unit.id, o.jenis, o.id, o.nama, skor],
+        );
+        if (masuk) {
+          baru.push({ jenis: o.jenis, jam: masuk.jam ?? "" });
+          continue;
+        }
+        const lama = await satu(
           `select to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam
              from absensi_kampus
             where unit_id = $1 and jenis = $2 and orang_id = $3
               and tanggal = (now() at time zone 'Asia/Jakarta')::date`,
-          [unit.id, orang.jenis, orang.id],
+          [unit.id, o.jenis, o.id],
         );
+        sudahAda.push({ jenis: o.jenis, jam: lama?.jam ?? "" });
+      }
+
+      const jenisTercatat = [...new Set(setara.map((o) => o.jenis))];
+      const peran = sebutanPeran(jenisTercatat);
+      const jam = baru[0]?.jam || sudahAda[0]?.jam || "";
+
+      if (baru.length === 0) {
         return res.json({
           ok: true,
           cocok: true,
           sudah: true,
           nama: orang.nama,
           jenis: orang.jenis,
-          jam: sudah?.jam ?? "",
-          skor: Number(terbaik.jarak.toFixed(4)),
-          pesan: `${orang.nama} sudah absen hari ini pukul ${sudah?.jam ?? "-"} WIB.`,
+          jenisTercatat,
+          jam,
+          skor,
+          pesan: `${orang.nama} sudah absen hari ini pukul ${jam || "-"} WIB sebagai ${peran}.`,
         });
       }
 
@@ -188,10 +245,11 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
         sudah: false,
         nama: orang.nama,
         jenis: orang.jenis,
-        jam: masuk.jam,
-        skor: Number(terbaik.jarak.toFixed(4)),
+        jenisTercatat,
+        jam,
+        skor,
         hariIni: await daftarHariIni(unit.id),
-        pesan: `Absensi ${orang.nama} tercatat pukul ${masuk.jam} WIB.`,
+        pesan: `Absensi ${orang.nama} tercatat sebagai ${peran} pukul ${jam} WIB.`,
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
