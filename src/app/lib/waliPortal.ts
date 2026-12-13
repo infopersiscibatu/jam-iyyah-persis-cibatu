@@ -100,6 +100,8 @@ export type MapelWali = {
   nama: string;
   /** Semester mata kuliah, 0 bila belum diisi petugas. */
   semester: number;
+  /** Bobot SKS mata kuliah, 0 bila belum diisi petugas. */
+  sks?: number;
 };
 
 /** Lingkup kuliah mahasiswa: dipakai kartu semester 1–8 di halaman nilai portal. */

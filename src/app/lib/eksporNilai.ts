@@ -14,6 +14,8 @@ import type { MuatanNilai } from "./unitNilai";
 
 export type BarisKhs = {
   nama: string;
+  /** Bobot SKS mata kuliah; null bila belum diisi pada menu Mata Kuliah. */
+  sks: number | null;
   /** Angka nilai 0–100; null bila mata kuliahnya belum dinilai. */
   nilai: number | null;
   predikat: string;
@@ -96,6 +98,8 @@ export type MapelKhs = {
   nama: string;
   semester?: number | null;
   jurusan?: string | null;
+  /** Bobot SKS dari menu Mata Kuliah. */
+  sks?: number | null;
 };
 
 /** Satu nilai sebagaimana dipakai penyusun kartu hasil studi. */
@@ -149,6 +153,7 @@ export function susunBagian({
     const terisi = perMapel.get(m.id) ?? null;
     tambah(semesterMataKuliah, {
       nama: m.nama,
+      sks: m.sks && m.sks > 0 ? m.sks : null,
       nilai: terisi ? Number(terisi.nilai) : null,
       predikat: terisi?.predikat ?? "",
       terbit: terisi?.terbit ?? false,
@@ -164,6 +169,7 @@ export function susunBagian({
     if (!diminta(semesterNilai)) continue;
     tambah(semesterNilai, {
       nama: n.mapel,
+      sks: null,
       nilai: Number(n.nilai),
       predikat: n.predikat ?? "",
       terbit: n.terbit ?? true,
@@ -368,8 +374,9 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
     dok.setFont("helvetica", "normal");
     dok.setFontSize(7.5);
     dok.setTextColor(WARNA.abuAbu);
+    const totalSks = bagian.baris.reduce((jumlah, b) => jumlah + (b.sks ?? 0), 0);
     dok.text(
-      `${bagian.baris.length} mata kuliah · ${dinilai.length} bernilai${rataBagian === null ? "" : ` · rata-rata ${angkaNilai(rataBagian)}`}`,
+      `${bagian.baris.length} mata kuliah · ${totalSks > 0 ? `${totalSks} SKS · ` : ""}${dinilai.length} bernilai${rataBagian === null ? "" : ` · rata-rata ${angkaNilai(rataBagian)}`}`,
       lebar - tepi,
       y,
       { align: "right" },
@@ -379,10 +386,11 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
       startY: y + 6,
       margin: { left: tepi, right: tepi, bottom: 46 },
       theme: "grid",
-      head: [["No", "Mata kuliah", "Nilai", "Predikat"]],
+      head: [["No", "Mata kuliah", "SKS", "Nilai", "Predikat"]],
       body: bagian.baris.map((baris, urutan) => [
         String(urutan + 1),
         baris.nama,
+        baris.sks ? String(baris.sks) : "–",
         baris.adaNilai ? `${angkaNilai(baris.nilai)}${baris.terbit ? "" : "*"}` : "–",
         baris.adaNilai ? baris.predikat || "–" : "–",
       ]),
@@ -409,8 +417,9 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
       columnStyles: {
         0: { cellWidth: 26, halign: "center", textColor: WARNA.abuAbu },
         1: { cellWidth: "auto" },
-        2: { cellWidth: 54, halign: "center", fontStyle: "bold" },
-        3: { cellWidth: 62, halign: "center" },
+        2: { cellWidth: 34, halign: "center", textColor: WARNA.abuAbu },
+        3: { cellWidth: 54, halign: "center", fontStyle: "bold" },
+        4: { cellWidth: 62, halign: "center" },
       },
       didDrawPage: () => {
         /* Kop hanya di halaman pertama; halaman lanjutan diberi judul kecil. */

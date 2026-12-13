@@ -110,6 +110,8 @@ export type MuatanNilai = {
     semester?: number;
     /** Program studi pemilik mata kuliah; kosong untuk MKU dan jenjang tanpa prodi. */
     jurusan?: string;
+    /** Bobot SKS mata kuliah (0 bila belum diisi). */
+    sks?: number;
   }[];
   /** Lingkup semester & program studi peserta; kosong pada jawaban lama (sebelum pembaruan). */
   lingkup?: LingkupNilai;
@@ -278,6 +280,8 @@ export type MapelUnit = {
   jenis: string;
   /** Semester tempat mata kuliah ditawarkan (1–8); 0 bila jenjang ini tidak memakai semester. */
   semester: number;
+  /** Bobot SKS mata kuliah; 0 bila belum diisi. */
+  sks: number;
   aktif: boolean;
   /** Berapa nilai yang sudah memakai mata pelajaran ini di unit ini. */
   jumlahNilai: number;
@@ -310,6 +314,8 @@ export const tambahMapelUnit = (isian: {
   /** Prodi pemakai MKU; kosong berarti semua prodi. */
   jurusanIds?: string[];
   semester?: number;
+  /** Bobot SKS 1–12. */
+  sks?: number;
 }) =>
   mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel", {
     method: "POST",
@@ -341,6 +347,8 @@ export const ubahMapelUnit = (
     /** Prodi pemakai MKU; kosong berarti semua prodi. */
     jurusanIds?: string[];
     semester?: number;
+    /** Bobot SKS 1–12; kosong berarti tidak diubah. */
+    sks?: number;
   },
 ) =>
   mintaUnit<JawabanMapel>(`/api/unit/sekolah/mapel/${encodeURIComponent(id)}`, {
