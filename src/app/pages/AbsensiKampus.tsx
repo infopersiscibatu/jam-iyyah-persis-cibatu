@@ -1,18 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "../components/Icons";
-import { ambilAbsensiKampus, catatAbsensi, type AbsensiHariIni, type RingkasanAbsensi } from "../lib/absensiKampus";
-import { labelPeran, sebutanPeran } from "../lib/absensiPeran";
-import { bacaSidik, bukaKamera, muatWajah, pesanKamera, tutupKamera } from "../lib/wajah";
+import { KerangkaDaftar } from "../components/Kerangka";
+import {
+  ambilAbsensiKampus,
+  catatAbsensi,
+  type AbsensiHariIni,
+  type JawabanAbsen,
+  type ModeAbsensi,
+  type RingkasanAbsensi,
+} from "../lib/absensiKampus";
+import { labelPeran } from "../lib/absensiPeran";
 
 /**
- * Halaman absensi wajah kampus (#/absensi/kampus).
+ * Halaman absensi kampus (#/absensi/kampus).
  *
- * Dipakai sebagai layar absensi di kampus: kamera menyala, wajah yang terlihat
- * dicocokkan dengan wajah dosen/staf yang tersimpan, lalu kehadirannya dicatat
- * (sekali sehari per orang). Tanpa PIN — cukup arahkan wajah ke kamera.
+ * Tanpa kamera dan tanpa pengenalan wajah. Petugas memilih nama pada dua pilihan —
+ * dosen dan staf, boleh salah satu atau keduanya — menentukan mode kehadiran
+ * (offline = hadir di kampus, online = hadir daring), lalu menekan Absen. Nama yang
+ * terdaftar sebagai dosen sekaligus staf otomatis terisi pada kedua kolom.
  */
-type Hasil = { tipe: "sukses" | "info" | "galat"; judul: string; isi: string };
-
 const tanggalPanjang = (nilai: string | null) => {
   if (!nilai) return "";
   const tanggal = new Date(`${nilai}T00:00:00`);
@@ -20,18 +26,21 @@ const tanggalPanjang = (nilai: string | null) => {
   return tanggal.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 };
 
-export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => void }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const aliranRef = useRef<MediaStream | null>(null);
-  const sibukRef = useRef(false);
-  const jedaRef = useRef(0);
+/** Label ringkas sebuah catatan: nama + peran + jam. */
+const labelCatatan = (c: { nama: string; jenis: string; jam: string }) =>
+  `${c.nama} (${labelPeran(c.jenis)}, ${c.jam} WIB)`;
 
+export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => void }) {
   const [ringkas, setRingkas] = useState<RingkasanAbsensi | null>(null);
+  const [memuat, setMemuat] = useState(true);
   const [galatMuat, setGalatMuat] = useState<string | null>(null);
-  const [statusKamera, setStatusKamera] = useState<"memuat" | "siap" | "galat">("memuat");
-  const [pesanKameraTeks, setPesanKameraTeks] = useState<string | null>(null);
-  const [memindai, setMemindai] = useState(false);
-  const [hasil, setHasil] = useState<Hasil | null>(null);
+
+  const [dosenId, setDosenId] = useState("");
+  const [stafId, setStafId] = useState("");
+  const [mode, setMode] = useState<ModeAbsensi>("offline");
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+  const [hasil, setHasil] = useState<JawabanAbsen | null>(null);
 
   const muatRingkas = useCallback(async () => {
     try {
@@ -40,6 +49,8 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
       setGalatMuat(null);
     } catch (e) {
       setGalatMuat(e instanceof Error ? e.message : "Absensi kampus belum bisa dimuat.");
+    } finally {
+      setMemuat(false);
     }
   }, []);
 
@@ -47,93 +58,44 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
     void muatRingkas();
   }, [muatRingkas]);
 
-  /* Nyalakan kamera + pustaka pengenal wajah begitu halaman dibuka. */
-  useEffect(() => {
-    let batal = false;
-    (async () => {
-      try {
-        await muatWajah();
-        if (batal || !videoRef.current) return;
-        aliranRef.current = await bukaKamera(videoRef.current);
-        if (batal) return;
-        setStatusKamera("siap");
-        setMemindai(true);
-      } catch (e) {
-        if (!batal) {
-          setStatusKamera("galat");
-          setPesanKameraTeks(pesanKamera(e));
-        }
-      }
-    })();
-    return () => {
-      batal = true;
-      tutupKamera(aliranRef.current);
-      aliranRef.current = null;
-    };
-  }, []);
-
-  const periksa = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video || sibukRef.current || Date.now() < jedaRef.current) return;
-    sibukRef.current = true;
-    try {
-      const sidik = await bacaSidik(video);
-      if (!sidik) return;
-      const jawab = await catatAbsensi(sidik);
-      if (jawab.hariIni) setRingkas((r) => (r ? { ...r, hariIni: jawab.hariIni as AbsensiHariIni[] } : r));
-
-      if (jawab.cocok && !jawab.sudah) {
-        /* Bila namanya ada di daftar dosen sekaligus staf, keduanya tercatat sekali absen. */
-        const peran = sebutanPeran(jawab.jenisTercatat) || labelPeran(jawab.jenis ?? "dosen");
-        const ganda = (jawab.jenisTercatat?.length ?? 0) > 1;
-        setHasil({
-          tipe: "sukses",
-          judul: `${jawab.nama} — tercatat hadir`,
-          isi: `Pukul ${jawab.jam} WIB · ${peran}.${ganda ? " Kehadirannya mengisi kolom dosen dan staf sekaligus." : " Terima kasih."}`,
-        });
-        jedaRef.current = Date.now() + 7000;
-        void muatRingkas();
-      } else if (jawab.cocok && jawab.sudah) {
-        setHasil({ tipe: "info", judul: jawab.nama ?? "Sudah absen", isi: jawab.pesan ?? "" });
-        jedaRef.current = Date.now() + 5000;
-      } else {
-        setHasil({
-          tipe: "info",
-          judul: "Wajah belum dikenali",
-          isi: jawab.pesan ?? "Pastikan wajah menghadap kamera dengan cahaya cukup.",
-        });
-      }
-    } catch (e) {
-      setHasil({
-        tipe: "galat",
-        judul: "Absensi gagal dicatat",
-        isi: e instanceof Error ? e.message : "Coba lagi sebentar.",
-      });
-    } finally {
-      sibukRef.current = false;
-    }
-  }, [muatRingkas]);
-
-  /* Pemindaian berkala: cukup berdiri di depan kamera, tidak perlu menekan tombol. */
-  useEffect(() => {
-    if (!memindai || statusKamera !== "siap") return;
-    const waktu = window.setInterval(() => void periksa(), 1600);
-    return () => window.clearInterval(waktu);
-  }, [memindai, statusKamera, periksa]);
-
-  const berwajah = ringkas?.terdaftar.berwajah ?? 0;
   const hadir = ringkas?.hariIni ?? [];
-  /* Ada nama yang muncul lebih dari sekali hari ini: orang yang terdaftar sebagai
-     dosen sekaligus staf. Kehadirannya memang dicatat pada kedua baris itu. */
-  const namaHadir = hadir.map((h) => h.nama.trim().toLowerCase());
-  const adaGanda = namaHadir.some((n, i) => namaHadir.indexOf(n) !== i);
+  const jumlahDosen = ringkas?.terdaftar.dosen ?? 0;
+  const jumlahStaf = ringkas?.terdaftar.staf ?? 0;
+  const kosong = !memuat && jumlahDosen === 0 && jumlahStaf === 0;
+
+  /** Nama yang muncul lebih dari sekali hari ini: dosen sekaligus staf. */
+  const adaGanda = useMemo(() => {
+    const nama = hadir.map((h) => h.nama.trim().toLowerCase());
+    return nama.some((n, i) => nama.indexOf(n) !== i);
+  }, [hadir]);
+
+  const kirim = async () => {
+    setGalat(null);
+    if (!dosenId && !stafId) {
+      setGalat("Pilih dulu nama dosen atau staf yang hadir.");
+      return;
+    }
+    setSibuk(true);
+    try {
+      const jawab = await catatAbsensi({ dosenId: dosenId || null, stafId: stafId || null, mode });
+      setHasil(jawab);
+      setRingkas((r) => (r ? { ...r, hariIni: jawab.hariIni as AbsensiHariIni[] } : r));
+      setDosenId("");
+      setStafId("");
+      void muatRingkas();
+    } catch (e) {
+      setGalat(e instanceof Error ? e.message : "Absensi belum bisa dicatat.");
+    } finally {
+      setSibuk(false);
+    }
+  };
 
   return (
     <main data-testid="absensi-kampus" className="min-h-dvh bg-cream-50 pb-10">
       <header className="bg-persis-900 px-4 pt-4 pb-6 text-white">
-        <div className="mx-auto flex w-full max-w-[560px] items-start justify-between gap-3">
+        <div className="mx-auto flex w-full max-w-[860px] items-start justify-between gap-3 lg:max-w-[900px]">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold tracking-[0.18em] text-white/70 uppercase">Absensi Wajah</p>
+            <p className="text-[10px] font-bold tracking-[0.18em] text-white/70 uppercase">Absensi</p>
             <h1 className="mt-1 truncate text-[17px] font-bold">{ringkas?.unit.nama ?? "Kampus PERSIS Cibatu"}</h1>
             <p className="mt-0.5 text-[11px] text-white/80">{tanggalPanjang(ringkas?.tanggal ?? null)}</p>
           </div>
@@ -150,71 +112,113 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[560px] px-4">
-        <section className="-mt-3 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-[0_16px_40px_-30px_rgba(7,41,26,0.6)]">
-          <div className="relative overflow-hidden rounded-xl bg-ink-900">
-            <video
-              ref={videoRef}
-              data-testid="absensi-video"
-              playsInline
-              muted
-              /*
-               * Gambar kamera dicerminkan seperti cermin: menoleh ke kanan terlihat
-               * menoleh ke kanan juga di layar. Pencerminan hanya pada tampilan —
-               * sidik wajah tetap dihitung dari gambar asli kamera.
-               */
-              className="aspect-[4/3] w-full -scale-x-100 object-cover"
-            />
-            <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="h-[64%] w-[56%] rounded-[46%/56%] border-2 border-dashed border-white/70" />
-            </div>
-            {statusKamera === "memuat" ? (
-              <p className="absolute inset-x-0 bottom-2 text-center text-[10.5px] font-semibold text-white/85">
-                Menyiapkan kamera & pengenal wajah…
-              </p>
-            ) : null}
-            {statusKamera === "galat" ? (
-              <p
-                data-testid="absensi-kamera-galat"
-                className="absolute inset-x-3 bottom-3 rounded-lg bg-black/45 px-2 py-1.5 text-center text-[10.5px] leading-relaxed text-white"
+      <div className="mx-auto w-full max-w-[860px] px-4 lg:max-w-[900px]">
+        <section className="-mt-3 rounded-2xl border border-black/[0.08] bg-white p-4 shadow-[0_16px_40px_-30px_rgba(7,41,26,0.6)]">
+          <h2 className="font-header text-[13.5px] font-extrabold text-ink-900">Pilih yang hadir</h2>
+          <p className="mt-1 text-[10.5px] leading-relaxed text-ink-600">
+            Pilih nama pada kolom dosen, kolom staf, atau keduanya. Nama yang terdaftar sebagai dosen sekaligus staf
+            langsung terisi pada kedua kolom.
+          </p>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-[10.5px] font-bold tracking-[0.04em] text-ink-600 uppercase">Dosen</span>
+              <select
+                data-testid="absensi-pilih-dosen"
+                aria-label="Pilih dosen"
+                value={dosenId}
+                disabled={memuat || jumlahDosen === 0}
+                onChange={(e) => setDosenId(e.target.value)}
+                className="w-full rounded-xl border border-black/[0.12] bg-white px-3 py-2.5 text-[12px] font-semibold text-ink-900 disabled:bg-cream-100 disabled:text-ink-400"
               >
-                {pesanKameraTeks}
-              </p>
-            ) : null}
-            {statusKamera === "siap" ? (
-              <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[9.5px] font-semibold text-white">
-                <Icon name="eye" className="h-3 w-3" />
-                {memindai ? "Memindai wajah…" : "Kamera siap"}
-              </span>
-            ) : null}
+                <option value="">{jumlahDosen === 0 ? "Belum ada dosen" : "— pilih dosen —"}</option>
+                {(ringkas?.dosen ?? []).map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.nama}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="mb-1 block text-[10.5px] font-bold tracking-[0.04em] text-ink-600 uppercase">Staf</span>
+              <select
+                data-testid="absensi-pilih-staf"
+                aria-label="Pilih staf"
+                value={stafId}
+                disabled={memuat || jumlahStaf === 0}
+                onChange={(e) => setStafId(e.target.value)}
+                className="w-full rounded-xl border border-black/[0.12] bg-white px-3 py-2.5 text-[12px] font-semibold text-ink-900 disabled:bg-cream-100 disabled:text-ink-400"
+              >
+                <option value="">{jumlahStaf === 0 ? "Belum ada staf" : "— pilih staf —"}</option>
+                {(ringkas?.staf ?? []).map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.nama}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          <div className="mt-2.5 flex items-center gap-2">
-            <span
-              data-testid="absensi-status-pindai"
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-persis-50 py-2.5 text-[11px] font-semibold text-persis-900"
-            >
-              <Icon name={statusKamera === "siap" ? "eye" : "info"} className="h-[15px] w-[15px]" />
-              {statusKamera === "siap"
-                ? memindai
-                  ? "Pindai wajah berjalan — tidak perlu menekan apa pun"
-                  : "Pemindaian dijeda"
-                : "Kamera belum siap"}
-            </span>
-            <button
-              type="button"
-              data-testid="absensi-jeda"
-              onClick={() => setMemindai((v) => !v)}
-              disabled={statusKamera !== "siap"}
-              className="rounded-full border border-black/[0.12] px-3 py-2.5 text-[11px] font-semibold text-ink-700 disabled:opacity-50"
-            >
-              {memindai ? "Jeda" : "Lanjut"}
-            </button>
-          </div>
-          <p className="mt-2 text-justify text-[10px] leading-relaxed text-ink-600">
-            Cukup hadapkan wajah ke kamera — kehadiran langsung tercatat begitu wajah dikenali, sekali sehari per
-            orang. Bila wajah tidak dikenali, petugas dapat memperbarui wajah pada menu Dosen/Staf di Admin Kampus.
-          </p>
+          <fieldset className="mt-4">
+            <legend className="mb-1.5 text-[10.5px] font-bold tracking-[0.04em] text-ink-600 uppercase">
+              Mode kehadiran
+            </legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mode kehadiran">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "offline"}
+                data-testid="absensi-mode-offline"
+                onClick={() => setMode("offline")}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[11.5px] font-bold transition ${
+                  mode === "offline"
+                    ? "border-persis-900 bg-persis-900 text-white"
+                    : "border-black/[0.12] bg-white text-ink-700"
+                }`}
+              >
+                <Icon name="check" className="h-4 w-4" strokeWidth={2.8} />
+                Offline
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "online"}
+                data-testid="absensi-mode-online"
+                onClick={() => setMode("online")}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[11.5px] font-bold transition ${
+                  mode === "online"
+                    ? "border-persis-900 bg-persis-900 text-white"
+                    : "border-black/[0.12] bg-white text-ink-700"
+                }`}
+              >
+                <Icon name="info" className="h-4 w-4" />
+                Online
+              </button>
+            </div>
+            <p className="mt-1.5 text-[10px] leading-relaxed text-ink-500">
+              {mode === "offline"
+                ? "Offline: hadir langsung di kampus, pada rekap ditandai ceklis."
+                : "Online: hadir daring, pada rekap ditulis “Online”."}
+            </p>
+          </fieldset>
+
+          <button
+            type="button"
+            data-testid="absensi-simpan"
+            onClick={() => void kirim()}
+            disabled={sibuk || memuat || kosong}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-persis-900 py-3 text-[12.5px] font-bold text-white disabled:opacity-50"
+          >
+            <Icon name={sibuk ? "clock" : "check"} className="h-4 w-4" strokeWidth={2.6} />
+            {sibuk ? "Mencatat…" : "Absen"}
+          </button>
+
+          {galat ? (
+            <p data-testid="absensi-galat-simpan" className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-[10.5px] text-rose-700">
+              {galat}
+            </p>
+          ) : null}
         </section>
 
         {galatMuat ? (
@@ -226,47 +230,64 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
           </p>
         ) : null}
 
+        {ringkas && ringkas.modeTersedia === false ? (
+          <p
+            data-testid="absensi-mode-cadangan"
+            className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-justify text-[10.5px] leading-relaxed text-amber-800"
+          >
+            Database belum bisa menyimpan pilihan Online/Offline, jadi kehadiran dicatat sebagai offline. Hubungi
+            pengelola situs bila pilihan online tetap diperlukan.
+          </p>
+        ) : null}
+
+        {kosong ? (
+          <p
+            data-testid="absensi-belum-ada-orang"
+            className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-justify text-[10.5px] leading-relaxed text-amber-800"
+          >
+            Belum ada dosen atau staf terdaftar, jadi absensi belum bisa dipakai. Buka <strong>Admin Kampus</strong>{" "}
+            → menu <strong>Dosen</strong> atau <strong>Staf</strong>, lalu tambahkan namanya.
+          </p>
+        ) : null}
+
         {hasil ? (
           <div
             data-testid="absensi-hasil"
-            className={`mt-3 rounded-2xl border px-3.5 py-3 ${
-              hasil.tipe === "sukses"
-                ? "border-persis-800/25 bg-persis-50"
-                : hasil.tipe === "galat"
-                  ? "border-rose-200 bg-rose-50"
-                  : "border-amber-200 bg-amber-50"
-            }`}
+            className="mt-3 rounded-2xl border border-persis-800/25 bg-persis-50 px-3.5 py-3"
           >
             <p className="flex items-center gap-2 text-[12px] font-bold text-ink-900">
-              <Icon
-                name={hasil.tipe === "sukses" ? "check" : hasil.tipe === "galat" ? "x" : "info"}
-                className="h-4 w-4 text-persis-900"
-              />
-              {hasil.judul}
+              <Icon name="check" className="h-4 w-4 text-persis-900" strokeWidth={2.8} />
+              Absensi tercatat · {hasil.mode === "online" ? "Online" : "Offline"}
             </p>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-ink-700">{hasil.isi}</p>
+            <p className="mt-1 text-[10.5px] leading-relaxed text-ink-700">{hasil.pesan}</p>
+            {hasil.tercatat.length > 0 ? (
+              <ul className="mt-1.5 space-y-0.5">
+                {hasil.tercatat.map((c, i) => (
+                  <li key={`${c.jenis}-${c.nama}-${i}`} className="text-[10.5px] text-ink-700">
+                    • {labelCatatan(c)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {hasil.ulang.length > 0 ? (
+              <p className="mt-1.5 text-[10px] leading-relaxed text-ink-600">
+                Sudah tercatat lebih dahulu hari ini: {hasil.ulang.map(labelCatatan).join(", ")}.
+              </p>
+            ) : null}
           </div>
-        ) : null}
-
-        {berwajah === 0 ? (
-          <p
-            data-testid="absensi-belum-ada-wajah"
-            className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-justify text-[10.5px] leading-relaxed text-amber-800"
-          >
-            Belum ada wajah dosen/staf yang tersimpan. Buka <strong>Admin Kampus → Dosen</strong> atau{" "}
-            <strong>Staf</strong>, tekan tombol <strong>Wajah</strong> pada baris orangnya, lalu simpan wajah.
-          </p>
         ) : null}
 
         <section className="mt-3 rounded-2xl border border-black/[0.08] bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[13px] font-bold text-ink-900">Hadir hari ini</h2>
             <span className="rounded-full bg-cream-100 px-2 py-0.5 text-[9.5px] font-bold text-persis-900">
-              {hadir.length} orang
+              {hadir.length} catatan
             </span>
           </div>
 
-          {hadir.length === 0 ? (
+          {memuat ? (
+            <KerangkaDaftar baris={3} className="mt-2" />
+          ) : hadir.length === 0 ? (
             <p data-testid="absensi-kosong" className="mt-2 border-t border-black/[0.06] pt-2 text-[10.5px] text-ink-600">
               Belum ada yang absen hari ini.
             </p>
@@ -278,8 +299,22 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
                     <span className="block truncate text-[11.5px] font-semibold text-ink-900">{h.nama}</span>
                     <span className="text-[9.5px] text-ink-600 capitalize">{labelPeran(h.jenis)}</span>
                   </span>
-                  <span className="shrink-0 rounded-full bg-persis-50 px-2 py-0.5 text-[10px] font-bold text-persis-900">
-                    {h.jam} WIB
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {h.mode === "online" ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9.5px] font-bold text-amber-800">
+                        Online
+                      </span>
+                    ) : (
+                      <span
+                        title="Hadir di kampus"
+                        className="grid h-5 w-5 place-items-center rounded-md bg-mint-100 text-persis-900"
+                      >
+                        <Icon name="check" className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                    )}
+                    <span className="rounded-full bg-persis-50 px-2 py-0.5 text-[10px] font-bold text-persis-900">
+                      {h.jam} WIB
+                    </span>
                   </span>
                 </li>
               ))}
@@ -291,15 +326,14 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
               data-testid="absensi-catatan-ganda"
               className="mt-2 rounded-lg bg-mint-100/70 px-2.5 py-2 text-justify text-[9.5px] leading-relaxed text-persis-900"
             >
-              Nama yang muncul dua kali terdaftar sebagai dosen sekaligus staf. Sekali absen mengisi kedua barisnya,
-              jadi kolom dosen dan staf pada rekap sama-sama terisi.
+              Nama yang muncul dua kali terdaftar sebagai dosen sekaligus staf. Sekali absen mengisi kedua barisnya.
             </p>
           ) : null}
 
           <p className="mt-3 border-t border-black/[0.06] pt-2 text-[9.5px] leading-relaxed text-ink-500">
-            {ringkas?.terdaftar.dosen ?? 0} dosen dan {ringkas?.terdaftar.staf ?? 0} staf terdaftar di kampus ini;
-            {" "}
-            {berwajah} di antaranya sudah menyimpan wajah. Wajah disimpan sebagai sidik angka, bukan foto.
+            {jumlahDosen} dosen dan {jumlahStaf} staf terdaftar di kampus ini. Kehadiran dicatat sekali sehari per
+            orang: ceklis untuk hadir offline, tulisan Online untuk hadir daring. Rekap bulanannya ada di Admin Kampus
+            → Absensi.
           </p>
         </section>
       </div>

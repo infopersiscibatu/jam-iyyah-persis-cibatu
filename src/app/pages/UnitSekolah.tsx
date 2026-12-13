@@ -46,7 +46,7 @@ const menuUnit = (t: Istilah): MenuUnit[] => {
 
   /* Data kampus hanya berlaku pada jenjang perguruan tinggi: program studi,
      dosen beserta mata kuliah yang diampu, staf beserta jabatannya, dan rekap
-     absensi wajah dosen/staf. */
+     absensi dosen/staf. */
   if (kampus) {
     daftar.push(
       { id: "jurusan", label: t.jurusan, ikon: "grad", grup: "Data Kampus" },
