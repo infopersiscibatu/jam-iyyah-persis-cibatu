@@ -168,12 +168,10 @@ export default function LaporanTagihan() {
       const { unduhLaporanExcel, unduhLaporanPdf } = await import("../../lib/eksporLaporan");
       const opsi = {
         judul: dipilih?.nama ?? laporan.kategori.nama,
-        unit: sesi?.unit?.nama ?? "PC PERSIS Cibatu",
+        /* Kop berkas: nama sekolah/kampus itu sendiri, bukan nama situs. */
+        unit: sesi?.unit?.nama ?? identitas.namaLengkap ?? "",
         keterangan: kataKunci ? `disaring “${kataKunci}”` : undefined,
-        /* Kop berkas: logo sekolah bila sudah diunggah, kalau tidak logo lembaga. */
         logo: sesi?.unit?.logo?.trim() || identitas.logo,
-        badan: "PC PERSIS Cibatu",
-        wilayah: identitas.wilayahLengkap,
       };
       if (jenis === "excel") await unduhLaporanExcel(laporan, opsi);
       else await unduhLaporanPdf(laporan, opsi);
