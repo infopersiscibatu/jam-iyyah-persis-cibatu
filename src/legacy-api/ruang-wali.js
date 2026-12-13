@@ -446,10 +446,22 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           [w.jenjang_id, String(w.program ?? "").trim()],
         );
         mapelKuliah = await daftar(
-          `select m.id, m.nama, m.semester
+          `select m.id, m.nama, m.semester, m.sks
              from mata_pelajaran m
             where m.aktif and m.jenjang_id = $1
-              and ($2::text is null or m.jurusan_id is null or m.jurusan_id = $2)
+              /* MKU hanya muncul pada prodi yang dipilih di menu Mata Kuliah. */
+              and (
+                $2::text is null
+                or m.jurusan_id = $2
+                or (
+                  m.jurusan_id is null
+                  and (
+                    m.jurusan_ids is null
+                    or m.jurusan_ids = '[]'::jsonb
+                    or m.jurusan_ids @> to_jsonb($2::text)
+                  )
+                )
+              )
             order by m.semester nulls last, m.nama`,
           [w.jenjang_id, prodi?.id ?? null],
         );

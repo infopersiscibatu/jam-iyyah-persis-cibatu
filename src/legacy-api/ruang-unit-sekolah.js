@@ -983,7 +983,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
      */
     const semesterDilihat = semua ? null : (semesterKe ?? lingkup.semester);
     const mapel = await tanya(
-      `select m.id, m.nama, m.semester, m.kelompok, j.nama as jurusan_nama
+      `select m.id, m.nama, m.semester, m.sks, m.kelompok, j.nama as jurusan_nama
          from mata_pelajaran m
          left join jurusan j on j.id = m.jurusan_id
         where m.aktif and m.jenjang_id = $1
@@ -1079,6 +1079,8 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         nama: m.nama,
         /* Semester mata kuliah (0 bila tidak dipakai), dipakai sebagai keterangan pilihan. */
         semester: angka(m.semester),
+        /* Bobot SKS (0 bila belum diisi), tampil pada tabel nilai dan kartu hasil studi. */
+        sks: angka(m.sks),
         /* Program studi pemilik mata kuliah; kosong untuk MKU dan jenjang tanpa prodi. */
         jurusan: m.jurusan_nama ?? "",
       })),
@@ -1553,6 +1555,12 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     return rows.map((r) => r.id);
   };
 
+  /** Bobot SKS 1–12; null bila kosong atau di luar rentang itu. */
+  const sksMapel = (nilai) => {
+    const n = Number(nilai);
+    return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
+  };
+
   /** Semester 1–8; null bila kosong atau jenjang ini tidak memakai semester. */
   const semesterMapel = (nilai) => {
     const n = Number(nilai);
@@ -1573,6 +1581,8 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     jenis: jenisMapelDariKode(r.kode),
     /** Semester tempat mata kuliah ditawarkan; 0 bila belum diisi. */
     semester: angka(r.semester),
+    /** Bobot SKS; 0 berarti belum diisi. */
+    sks: angka(r.sks),
     aktif: r.aktif !== false,
     jumlahNilai: angka(r.jumlah_nilai),
     jumlahTerbit: angka(r.jumlah_terbit),
@@ -1590,7 +1600,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
   const daftarMapel = async (unitId, jenjangId) => {
     const { rows } = await tanya(
-      `select m.id, m.nama, m.kode, m.kelompok, m.semester, m.aktif, m.jurusan_id, m.jurusan_ids,
+      `select m.id, m.nama, m.kode, m.kelompok, m.semester, m.sks, m.aktif, m.jurusan_id, m.jurusan_ids,
               j.nama as jurusan_nama,
               (select count(*)::int from nilai n join santri s on s.id = n.santri_id
                 where n.mapel_id = m.id and s.unit_id = $1) as jumlah_nilai,
@@ -1679,6 +1689,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       const kode = rapikan(req.body?.kode, 20);
       const jenis = jenisMapelDariKode(kode);
       const semester = semesterMapel(req.body?.semester);
+      const sks = sksMapel(req.body?.sks);
 
       /* MKU memilih prodi pemakainya; MKP dan kode biasa wajib memilih satu prodi. */
       const program = await programMapel(jenjang, kode, req.body?.jurusanId, req.body?.jurusanIds);
@@ -1701,8 +1712,8 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       const id = `mp-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       await tanya(
-        `insert into mata_pelajaran (id, nama, kode, jenjang_id, jurusan_id, jurusan_ids, kelompok, aktif, semester)
-         values ($1, $2, $3, $4, $5, $6, $7, true, $8)`,
+        `insert into mata_pelajaran (id, nama, kode, jenjang_id, jurusan_id, jurusan_ids, kelompok, aktif, semester, sks)
+         values ($1, $2, $3, $4, $5, $6, $7, true, $8, $9)`,
         [
           id,
           nama,
@@ -1712,6 +1723,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
           program.ids && program.ids.length > 0 ? JSON.stringify(program.ids) : null,
           rapikan(req.body?.kelompok, 40),
           semester,
+          sks,
         ],
       );
 
@@ -1804,8 +1816,8 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
         const id = `mp-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}${ditambah.length}`;
         await tanya(
-          `insert into mata_pelajaran (id, nama, kode, jenjang_id, jurusan_id, jurusan_ids, kelompok, aktif, semester)
-           values ($1, $2, $3, $4, $5, $6, $7, true, $8)`,
+          `insert into mata_pelajaran (id, nama, kode, jenjang_id, jurusan_id, jurusan_ids, kelompok, aktif, semester, sks)
+           values ($1, $2, $3, $4, $5, $6, $7, true, $8, $9)`,
           [
             id,
             nama,
@@ -1816,6 +1828,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
             jenis === "MKU" && program.id ? JSON.stringify([program.id]) : null,
             rapikan(b?.kelompok, 40),
             semester,
+            sksMapel(b?.sks),
           ],
         );
         sudahAda.add(kunci);
@@ -1859,7 +1872,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       if (!sesi) return;
       const jenjang = await jenjangUnit(sesi.unit_id);
       const mapel = await satu(
-        "select id, nama, kode from mata_pelajaran where id = $1 and jenjang_id = $2",
+        "select id, nama, kode, sks from mata_pelajaran where id = $1 and jenjang_id = $2",
         [String(req.params.id), jenjang],
       );
       if (!mapel) return res.status(404).json({ pesan: "Mata pelajaran tidak ditemukan pada jenjang ini." });
@@ -1868,6 +1881,8 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       const kode = req.body?.kode === undefined ? (mapel.kode ?? "") : rapikan(req.body?.kode, 20);
       const jenis = jenisMapelDariKode(kode);
       const semester = semesterMapel(req.body?.semester);
+      /* SKS tidak dikirim berarti nilainya tetap seperti tersimpan. */
+      const sks = req.body?.sks === undefined ? sksMapel(mapel.sks) : sksMapel(req.body?.sks);
       const sama = await satu(
         "select id from mata_pelajaran where jenjang_id = $1 and lower(nama) = lower($2) and id <> $3",
         [jenjang, nama, mapel.id],
@@ -1890,7 +1905,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       await tanya(
         `update mata_pelajaran
             set nama = $2, kode = $3, kelompok = $4, aktif = $5, jurusan_id = $6,
-                jurusan_ids = $7, semester = $8
+                jurusan_ids = $7, semester = $8, sks = $9
           where id = $1`,
         [
           mapel.id,
@@ -1901,6 +1916,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
           program.id,
           program.ids && program.ids.length > 0 ? JSON.stringify(program.ids) : null,
           semester,
+          sks,
         ],
       );
 
