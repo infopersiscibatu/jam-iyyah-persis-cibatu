@@ -93,31 +93,51 @@ export const hapusStafUnit = (id: string) =>
 
 /* --------------------------------- absensi --------------------------------- */
 
-/** Satu baris kehadiran pada rekap absensi kampus. */
-export type AbsensiUnit = {
+/** Satu catatan kehadiran pada satu tanggal. */
+export type CatatanAbsensi = {
+  /** Id catatan kehadiran — dipakai bila catatan perlu dihapus. */
   id: string;
-  nama: string;
-  jenis: "dosen" | "staf";
   /** Jam masuk WIB, mis. "07:12". */
   jam: string;
-  /** Jarak wajah saat dikenali (makin kecil makin mirip). */
-  skor: number | null;
+};
+
+/** Satu baris daftar hadir: satu orang, satu bulan. */
+export type OrangAbsensi = {
+  id: string;
+  nama: string;
+  /** Sudah menyimpan sidik wajah, jadi bisa tercatat di layar absensi. */
+  punyaWajah: boolean;
+  /** Tanggal (1–31) → catatan kehadiran pada tanggal itu. */
+  hari: Record<string, CatatanAbsensi>;
+  /** Jumlah hari hadir pada bulan itu. */
+  total: number;
 };
 
 export type RekapAbsensiUnit = {
   ok: boolean;
-  tanggal: string;
-  /** Tanggal hari ini (WIB) menurut server — untuk menandai pilihan tanggal. */
-  hariIni: string | null;
-  hadir: AbsensiUnit[];
-  /** Dosen/staf yang belum tercatat pada tanggal itu. */
-  belum: { id: string; nama: string; jenis: "dosen" | "staf" }[];
-  ringkas: { dosen: number; staf: number; hadirDosen: number; hadirStaf: number; berwajah: number };
+  /** Bulan yang ditampilkan (YYYY-MM). */
+  bulan: string;
+  /** Bulan hari ini menurut server — untuk tombol "Bulan ini". */
+  bulanIni: string;
+  /** Tanggal hari ini (YYYY-MM-DD) — kolomnya ditandai pada tabel. */
+  tanggalIni: string | null;
+  /** Jumlah hari pada bulan itu. */
+  hari: number;
+  dosen: OrangAbsensi[];
+  staf: OrangAbsensi[];
+  ringkas: {
+    dosen: number;
+    staf: number;
+    berwajah: number;
+    hadirDosen: number;
+    hadirStaf: number;
+    catatan: number;
+  };
 };
 
-/** Rekap kehadiran dosen & staf pada satu tanggal (YYYY-MM-DD). */
-export const daftarAbsensiUnit = (tanggal: string) =>
-  mintaUnit<RekapAbsensiUnit>(`${akar}/absensi?tanggal=${encodeURIComponent(tanggal)}`);
+/** Daftar hadir dosen & staf satu bulan (YYYY-MM). */
+export const daftarAbsensiUnit = (bulan: string) =>
+  mintaUnit<RekapAbsensiUnit>(`${akar}/absensi?bulan=${encodeURIComponent(bulan)}`);
 
 /** Hapus satu catatan kehadiran (mis. wajah orang lain ikut tercatat). */
 export const hapusAbsensiUnit = (id: string) =>
