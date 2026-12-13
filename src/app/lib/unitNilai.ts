@@ -129,6 +129,10 @@ export type MapelUnit = {
   /** Program studi (jurusan) pemilik mata kuliah; kosong bila jenjang tanpa jurusan. */
   jurusanId: string;
   jurusan: string;
+  /** "MKU" (mata kuliah umum, tampil di semua prodi), "MKP" (milik satu prodi), atau "" bila kodenya biasa. */
+  jenis: string;
+  /** Semester tempat mata kuliah ditawarkan (1–8); 0 bila jenjang ini tidak memakai semester. */
+  semester: number;
   aktif: boolean;
   /** Berapa nilai yang sudah memakai mata pelajaran ini di unit ini. */
   jumlahNilai: number;
@@ -153,7 +157,13 @@ export type JawabanMapelBanyak = JawabanMapel & {
 
 export const daftarMapelUnit = () => mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel");
 
-export const tambahMapelUnit = (isian: { nama: string; kode?: string; kelompok?: string; jurusanId?: string }) =>
+export const tambahMapelUnit = (isian: {
+  nama: string;
+  kode?: string;
+  kelompok?: string;
+  jurusanId?: string;
+  semester?: number;
+}) =>
   mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel", { method: "POST", body: JSON.stringify(isian) });
 
 /**
@@ -162,7 +172,8 @@ export const tambahMapelUnit = (isian: { nama: string; kode?: string; kelompok?:
  */
 export const tambahMapelBanyak = (isian: {
   jurusanId?: string;
-  baris: { nama: string; kode?: string; kelompok?: string }[];
+  semester?: number;
+  baris: { nama: string; kode?: string; kelompok?: string; semester?: number }[];
 }) =>
   mintaUnit<JawabanMapelBanyak>("/api/unit/sekolah/mapel/banyak", {
     method: "POST",
@@ -171,7 +182,7 @@ export const tambahMapelBanyak = (isian: {
 
 export const ubahMapelUnit = (
   id: string,
-  isian: { nama: string; kode?: string; kelompok?: string; aktif?: boolean; jurusanId?: string },
+  isian: { nama: string; kode?: string; kelompok?: string; aktif?: boolean; jurusanId?: string; semester?: number },
 ) =>
   mintaUnit<JawabanMapel>(`/api/unit/sekolah/mapel/${encodeURIComponent(id)}`, {
     method: "PUT",
