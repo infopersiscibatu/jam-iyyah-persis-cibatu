@@ -377,7 +377,8 @@ function pasangRuteUnit(app, { tanya }) {
   app.put("/api/admin/zis", async (req, res) => {
     try {
       const sekarang = await bacaPengaturanZis();
-      const nama = String(req.body?.nama ?? "").trim().slice(0, 80);
+      /* Nama petugas ditulis huruf besar, sama seperti nama orang lainnya. */
+      const nama = String(req.body?.nama ?? "").trim().toUpperCase().slice(0, 80);
       const aktif = req.body?.aktif !== false;
       res.json({ ok: true, zis: await simpanPengaturanZis({ ...sekarang, nama, aktif }) });
     } catch (e) {
