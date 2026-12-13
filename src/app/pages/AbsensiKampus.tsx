@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "../components/Icons";
+import PilihNama from "../components/PilihNama";
 import { KerangkaDaftar } from "../components/Kerangka";
 import {
   ambilAbsensiKampus,
@@ -37,6 +38,8 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
 
   const [dosenId, setDosenId] = useState("");
   const [stafId, setStafId] = useState("");
+  /** Kolom yang terisi otomatis karena namanya juga terdaftar di daftar seberang. */
+  const [otomatis, setOtomatis] = useState<"dosen" | "staf" | null>(null);
   const [mode, setMode] = useState<ModeAbsensi>("offline");
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
@@ -69,6 +72,41 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
     return nama.some((n, i) => nama.indexOf(n) !== i);
   }, [hadir]);
 
+  /**
+   * Pilih nama pada kolom dosen. Bila orangnya juga terdaftar sebagai staf, kolom staf
+   * langsung terisi — satu kali absen mengisi kedua kolom pada rekap. Pilihan yang
+   * tidak punya pasangan membersihkan isian otomatis sebelumnya.
+   */
+  const pilihDosen = (id: string) => {
+    setDosenId(id);
+    const kembar = (ringkas?.dosen ?? []).find((o) => o.id === id)?.kembarStaf ?? null;
+    /* Menekan kolom dosen berarti isian otomatis pada kolom dosen sudah selesai. */
+    let berikut = otomatis === "dosen" ? null : otomatis;
+    if (kembar) {
+      setStafId(kembar);
+      berikut = "staf";
+    } else if (berikut === "staf") {
+      setStafId("");
+      berikut = null;
+    }
+    setOtomatis(berikut);
+  };
+
+  /** Sebaliknya: memilih staf yang juga dosen langsung mengisi kolom dosen. */
+  const pilihStaf = (id: string) => {
+    setStafId(id);
+    const kembar = (ringkas?.staf ?? []).find((o) => o.id === id)?.kembarDosen ?? null;
+    let berikut = otomatis === "staf" ? null : otomatis;
+    if (kembar) {
+      setDosenId(kembar);
+      berikut = "dosen";
+    } else if (berikut === "dosen") {
+      setDosenId("");
+      berikut = null;
+    }
+    setOtomatis(berikut);
+  };
+
   const kirim = async () => {
     setGalat(null);
     if (!dosenId && !stafId) {
@@ -82,6 +120,7 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
       setRingkas((r) => (r ? { ...r, hariIni: jawab.hariIni as AbsensiHariIni[] } : r));
       setDosenId("");
       setStafId("");
+      setOtomatis(null);
       void muatRingkas();
     } catch (e) {
       setGalat(e instanceof Error ? e.message : "Absensi belum bisa dicatat.");
@@ -116,48 +155,36 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
         <section className="-mt-3 rounded-2xl border border-black/[0.08] bg-white p-4 shadow-[0_16px_40px_-30px_rgba(7,41,26,0.6)]">
           <h2 className="font-header text-[13.5px] font-extrabold text-ink-900">Pilih yang hadir</h2>
           <p className="mt-1 text-[10.5px] leading-relaxed text-ink-600">
-            Pilih nama pada kolom dosen, kolom staf, atau keduanya. Nama yang terdaftar sebagai dosen sekaligus staf
-            langsung terisi pada kedua kolom.
+            Ketuk kolomnya untuk mencari nama — cukup tulis beberapa huruf. Pilih nama pada kolom dosen, kolom
+            staf, atau keduanya: nama yang terdaftar sebagai dosen sekaligus staf langsung mengisi kolom lainnya.
           </p>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block text-[10.5px] font-bold tracking-[0.04em] text-ink-600 uppercase">Dosen</span>
-              <select
-                data-testid="absensi-pilih-dosen"
-                aria-label="Pilih dosen"
-                value={dosenId}
-                disabled={memuat || jumlahDosen === 0}
-                onChange={(e) => setDosenId(e.target.value)}
-                className="w-full rounded-xl border border-black/[0.12] bg-white px-3 py-2.5 text-[12px] font-semibold text-ink-900 disabled:bg-cream-100 disabled:text-ink-400"
-              >
-                <option value="">{jumlahDosen === 0 ? "Belum ada dosen" : "— pilih dosen —"}</option>
-                {(ringkas?.dosen ?? []).map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.nama}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PilihNama
+              label="Dosen"
+              testid="absensi-pilih-dosen"
+              orang={ringkas?.dosen ?? []}
+              nilai={dosenId}
+              onPilih={pilihDosen}
+              disabled={memuat || jumlahDosen === 0}
+              kosong={jumlahDosen === 0 ? "Belum ada dosen" : "— pilih dosen —"}
+              lencana={(o) => (o.kembarStaf ? "juga staf" : null)}
+              catatan={otomatis === "dosen" ? "Terisi otomatis karena juga terdaftar sebagai dosen." : null}
+              testidCatatan="absensi-dosen-otomatis"
+            />
 
-            <label className="block">
-              <span className="mb-1 block text-[10.5px] font-bold tracking-[0.04em] text-ink-600 uppercase">Staf</span>
-              <select
-                data-testid="absensi-pilih-staf"
-                aria-label="Pilih staf"
-                value={stafId}
-                disabled={memuat || jumlahStaf === 0}
-                onChange={(e) => setStafId(e.target.value)}
-                className="w-full rounded-xl border border-black/[0.12] bg-white px-3 py-2.5 text-[12px] font-semibold text-ink-900 disabled:bg-cream-100 disabled:text-ink-400"
-              >
-                <option value="">{jumlahStaf === 0 ? "Belum ada staf" : "— pilih staf —"}</option>
-                {(ringkas?.staf ?? []).map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.nama}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PilihNama
+              label="Staf"
+              testid="absensi-pilih-staf"
+              orang={ringkas?.staf ?? []}
+              nilai={stafId}
+              onPilih={pilihStaf}
+              disabled={memuat || jumlahStaf === 0}
+              kosong={jumlahStaf === 0 ? "Belum ada staf" : "— pilih staf —"}
+              lencana={(o) => (o.kembarDosen ? "juga dosen" : null)}
+              catatan={otomatis === "staf" ? "Terisi otomatis karena juga terdaftar sebagai staf." : null}
+              testidCatatan="absensi-staf-otomatis"
+            />
           </div>
 
           <fieldset className="mt-4">
