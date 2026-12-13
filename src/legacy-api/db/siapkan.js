@@ -46,6 +46,12 @@ async function siapkanSkema(tanya) {
     await tanya(
       "create index if not exists mata_pelajaran_jurusan_idx on public.mata_pelajaran (jenjang_id, jurusan_id)",
     );
+    /*
+     * Logo tiap unit pendidikan (sekolah/madrasah/kampus), diunggah dari menu Sekolah pada
+     * panel Admin Pusat. Logonya dipakai kepala panel Admin Sekolah, SPMB, dan Tata Usaha
+     * unit itu, serta kop setiap berkas yang mereka ekspor.
+     */
+    await tanya("alter table public.unit_pendidikan add column if not exists logo_url text");
   } catch (e) {
     console.error("Kolom semester/jurusan mata_pelajaran belum siap:", e.message);
   }
