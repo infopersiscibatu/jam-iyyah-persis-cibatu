@@ -32,7 +32,15 @@ type BarisTabel = { mapelId: string; nama: string; nilai: NilaiWali | null };
 export default function KartuNilai({ data }: { data: DataWali }) {
   const istilah = useIstilah();
   const kuliah = data.kuliah;
-  const kampus = kuliah?.kampus === true;
+  /*
+   * Kartu semester berlaku di jenjang kampus. Selain dari data server, jenjangnya juga
+   * dikenali dari kosa kata portal ("Semester"), supaya kartu tetap muncul walau jawaban
+   * server belum memuat lingkup kuliah.
+   */
+  const kampus =
+    kuliah?.kampus === true ||
+    istilah.tingkat === "Semester" ||
+    data.santri.sebutan === "mahasiswa";
   const daftarNilai = useMemo(() => data.nilai ?? [], [data.nilai]);
   const daftarMapel = useMemo(() => data.mapel ?? [], [data.mapel]);
 
@@ -51,7 +59,18 @@ export default function KartuNilai({ data }: { data: DataWali }) {
     return peta;
   }, [daftarNilai]);
 
-  const adaLainnya = (jumlahPerSemester.get(0) ?? 0) > 0;
+  /* Jumlah mata kuliah kurikulum per semester, untuk label kartu yang belum ada nilainya. */
+  const mapelPerSemester = useMemo(() => {
+    const peta = new Map<number, number>();
+    for (const m of daftarMapel) {
+      const smt = m.semester ?? 0;
+      peta.set(smt, (peta.get(smt) ?? 0) + 1);
+    }
+    return peta;
+  }, [daftarMapel]);
+
+  const adaLainnya =
+    (jumlahPerSemester.get(0) ?? 0) > 0 || (kampus && (mapelPerSemester.get(0) ?? 0) > 0);
 
   /* Semester yang dibuka pertama kali: semester mahasiswa bila ada nilainya. */
   const semesterAwal = useMemo(() => {
@@ -59,7 +78,10 @@ export default function KartuNilai({ data }: { data: DataWali }) {
     const mahasiswa = kuliah?.semester ?? null;
     if (mahasiswa && (jumlahPerSemester.get(mahasiswa) ?? 0) > 0) return mahasiswa;
     const terisi = pilihan.filter((s) => (jumlahPerSemester.get(s) ?? 0) > 0);
-    return terisi.length > 0 ? terisi[terisi.length - 1] : (mahasiswa ?? 1);
+    if (terisi.length > 0) return terisi[terisi.length - 1];
+    /* Nilai lama yang mata kuliahnya belum berisi semester dikumpulkan di "Lainnya". */
+    if ((jumlahPerSemester.get(0) ?? 0) > 0) return 0;
+    return mahasiswa ?? 1;
   }, [kuliah?.semester, jumlahPerSemester]);
 
   const semester = pilihSemester ?? semesterAwal;
@@ -167,26 +189,31 @@ export default function KartuNilai({ data }: { data: DataWali }) {
         ) : null}
       </div>
 
-      {daftarNilai.length === 0 ? (
-        <p
-          data-testid="wali-nilai-kosong"
-          className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[11.5px] leading-relaxed text-ink-600"
-        >
-          Belum ada nilai yang diterbitkan {istilah.unit} untuk ananda. Nilai akan muncul di sini —
-          beserta notifikasi ke HP wali — setelah {istilah.pengajarTunggalKecil}{" "}
-          {istilah.materiKecil} menilai dan petugas {istilah.unit} menerbitkannya.
-        </p>
-      ) : kampus ? (
+      {kampus ? (
         <div data-testid="wali-nilai-semester">
+          {daftarNilai.length === 0 ? (
+            <p
+              data-testid="wali-nilai-kosong"
+              className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[11.5px] leading-relaxed text-ink-600"
+            >
+              Belum ada nilai yang diterbitkan {istilah.unit} untuk ananda — daftar{" "}
+              {istilah.materiKecil} tiap {istilah.tingkat.toLowerCase()} tetap bisa dibuka di bawah
+              ini. Nilai akan muncul di sini — beserta notifikasi ke HP wali — setelah{" "}
+              {istilah.pengajarTunggalKecil} {istilah.materiKecil} menilai dan petugas{" "}
+              {istilah.unit} menerbitkannya.
+            </p>
+          ) : null}
           <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[11px] leading-relaxed text-ink-600">
-            Pilih {istilah.tingkat.toLowerCase()} untuk melihat nilainya. Nilai{" "}
-            {istilah.tingkat.toLowerCase()} yang sudah dilalui tetap tersimpan di sini.
+            Pilih {istilah.tingkat.toLowerCase()} untuk melihat daftar {istilah.materiKecil} dan
+            nilainya. Nilai {istilah.tingkat.toLowerCase()} yang sudah dilalui tetap tersimpan di
+            sini.
           </p>
 
           <div className="mt-2.5 grid grid-cols-4 gap-2">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => {
               const aktif = semester === s;
               const jumlah = jumlahPerSemester.get(s) ?? 0;
+              const jumlahMataKuliah = mapelPerSemester.get(s) ?? 0;
               return (
                 <button
                   key={s}
@@ -203,8 +230,12 @@ export default function KartuNilai({ data }: { data: DataWali }) {
                   }`}
                 >
                   <span className="text-[14px] font-extrabold">{s}</span>
-                  <span className="text-[9px] font-bold opacity-80">
-                    {jumlah > 0 ? `${jumlah} nilai` : "belum ada"}
+                  <span className="px-0.5 text-center text-[9px] leading-tight font-bold opacity-80">
+                    {jumlah > 0
+                      ? `${jumlah} nilai`
+                      : jumlahMataKuliah > 0
+                        ? `${jumlahMataKuliah} ${istilah.materiKecil}`
+                        : "belum ada"}
                   </span>
                 </button>
               );
@@ -248,7 +279,9 @@ export default function KartuNilai({ data }: { data: DataWali }) {
                 className="mt-2 text-justify text-[11px] leading-relaxed text-ink-600"
               >
                 Belum ada {istilah.materiKecil} yang terdaftar pada{" "}
-                {labelSemester(semester).toLowerCase()} untuk program studi ananda.
+                {labelSemester(semester).toLowerCase()} untuk program studi ananda. Bila seharusnya
+                ada, mintalah petugas {istilah.unit} mengisi daftar {istilah.materiKecil} beserta{" "}
+                {istilah.tingkat.toLowerCase()}nya di menu {istilah.materi}.
               </p>
             ) : (
               <ul className="mt-1 divide-y divide-black/[0.06]">
@@ -316,6 +349,15 @@ export default function KartuNilai({ data }: { data: DataWali }) {
             dengan identitas ananda.
           </p>
         </div>
+      ) : daftarNilai.length === 0 ? (
+        <p
+          data-testid="wali-nilai-kosong"
+          className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[11.5px] leading-relaxed text-ink-600"
+        >
+          Belum ada nilai yang diterbitkan {istilah.unit} untuk ananda. Nilai akan muncul di sini —
+          beserta notifikasi ke HP wali — setelah {istilah.pengajarTunggalKecil}{" "}
+          {istilah.materiKecil} menilai dan petugas {istilah.unit} menerbitkannya.
+        </p>
       ) : (
         <ul className="mt-3 divide-y divide-black/[0.06] border-t border-black/[0.06]">
           {daftarNilai.map((n) => (
