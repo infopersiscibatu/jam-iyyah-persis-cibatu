@@ -27,7 +27,13 @@ const tanggalPendek = (iso: string | null) => {
 const angka = (n: number) => n.toLocaleString("id-ID");
 
 /** Satu baris tabel: mata kuliah dan nilainya bila sudah terbit. */
-type BarisTabel = { mapelId: string; nama: string; nilai: NilaiWali | null };
+type BarisTabel = {
+  mapelId: string;
+  nama: string;
+  /** Bobot SKS mata kuliah (0 bila belum diisi petugas). */
+  sks: number;
+  nilai: NilaiWali | null;
+};
 
 export default function KartuNilai({ data }: { data: DataWali }) {
   const istilah = useIstilah();
@@ -91,12 +97,17 @@ export default function KartuNilai({ data }: { data: DataWali }) {
     const perMapel = new Map(daftarNilai.map((n) => [n.mapelId, n]));
     const dariKurikulum = daftarMapel
       .filter((m) => (m.semester ?? 0) === semester)
-      .map((m) => ({ mapelId: m.id, nama: m.nama, nilai: perMapel.get(m.id) ?? null }));
+      .map((m) => ({
+        mapelId: m.id,
+        nama: m.nama,
+        sks: m.sks ?? 0,
+        nilai: perMapel.get(m.id) ?? null,
+      }));
     /* Nilai lama yang mata kuliahnya sudah tidak aktif tetap ditampilkan. */
     const dikenal = new Set(daftarMapel.map((m) => m.id));
     const tambahan = daftarNilai
       .filter((n) => !dikenal.has(n.mapelId) && (n.mapelSemester ?? 0) === semester)
-      .map((n) => ({ mapelId: n.mapelId, nama: n.mapel, nilai: n }));
+      .map((n) => ({ mapelId: n.mapelId, nama: n.mapel, sks: 0, nilai: n }));
     return [...dariKurikulum, ...tambahan].sort((a, b) => a.nama.localeCompare(b.nama, "id"));
   }, [daftarMapel, daftarNilai, semester]);
 
@@ -293,16 +304,21 @@ export default function KartuNilai({ data }: { data: DataWali }) {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[12px] font-semibold text-ink-900">{b.nama}</span>
                       <span className="mt-0.5 block text-[10px] text-persis-900">
-                        {b.nilai
-                          ? [
-                              b.nilai.predikat ? `Predikat ${b.nilai.predikat}` : "",
-                              tanggalPendek(b.nilai.terbitPada)
-                                ? `terbit ${tanggalPendek(b.nilai.terbitPada)}`
-                                : "sudah terbit",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")
-                          : "Belum dinilai"}
+                        {[
+                          b.sks > 0 ? `${b.sks} SKS` : "",
+                          b.nilai
+                            ? [
+                                b.nilai.predikat ? `Predikat ${b.nilai.predikat}` : "",
+                                tanggalPendek(b.nilai.terbitPada)
+                                  ? `terbit ${tanggalPendek(b.nilai.terbitPada)}`
+                                  : "sudah terbit",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")
+                            : "Belum dinilai",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </span>
                     <span
