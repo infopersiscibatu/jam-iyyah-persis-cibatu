@@ -1039,6 +1039,77 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
   const catatanPengiriman = pesanWali.catatanPengiriman;
 
+  /**
+   * Daftar mahasiswa untuk alur menu Nilai di kampus: program studi → semester → mahasiswa.
+   *
+   * Semester tiap mahasiswa dibaca dari kelasnya (menu Kelas) dan program studinya dari
+   * kolom program pada data mahasiswa — sama seperti penyaringan mata kuliah pada
+   * muatanNilai, sehingga daftar ini dan pilihan mata kuliahnya selalu sejalan. Hanya
+   * peserta berstatus aktif/calon yang didaftar, beserta berapa nilainya sudah tersimpan.
+   */
+  app.get("/api/unit/sekolah/nilai/lingkup", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+
+      const unit = await satu(
+        `select u.jenjang_id, j.slug as jenjang_slug, j.nama as jenjang_nama
+           from unit_pendidikan u
+           left join jenjang j on j.id = u.jenjang_id
+          where u.id = $1`,
+        [sesi.unit_id],
+      );
+      const jenjang = unit?.jenjang_id ?? null;
+
+      const prodi = await tanya(
+        "select id, slug, singkatan, nama from jurusan where jenjang_id = $1 order by urutan nulls last, nama",
+        [jenjang],
+      );
+      /* Kolom program pada data mahasiswa berisi slug prodi (kadang singkatan/nama). */
+      const kunciProdi = new Map();
+      for (const p of prodi.rows) {
+        for (const kunci of [p.slug, p.singkatan, p.nama]) {
+          const teks = String(kunci ?? "").trim().toLowerCase();
+          if (teks) kunciProdi.set(teks, p.id);
+        }
+      }
+
+      const { rows } = await tanya(
+        `select s.id, s.nama, s.kelas, s.program,
+                coalesce(g.jumlah, 0) as jumlah_nilai, coalesce(g.terbit, 0) as jumlah_terbit
+           from santri s
+           left join (
+                select santri_id, count(*)::int as jumlah,
+                       (count(*) filter (where terbit))::int as terbit
+                  from nilai
+                 group by santri_id
+                ) g on g.santri_id = s.id
+          where s.unit_id = $1 and s.status in ('aktif', 'calon')
+          order by s.nama
+          limit 2000`,
+        [sesi.unit_id],
+      );
+
+      res.json({
+        ok: true,
+        kampus: jenjangKampus({ jenjang_slug: unit?.jenjang_slug, jenjang_nama: unit?.jenjang_nama }),
+        prodi: prodi.rows.map((p) => ({ id: p.id, nama: p.nama ?? "" })),
+        siswa: rows.map((r) => ({
+          id: r.id,
+          nama: r.nama ?? "",
+          kelas: r.kelas ?? "",
+          /* Daftar semester yang dipakai halaman: angka semester dari kelas. */
+          semester: semesterDariKelas(r.kelas),
+          prodiId: kunciProdi.get(String(r.program ?? "").trim().toLowerCase()) ?? "",
+          jumlahNilai: angka(r.jumlah_nilai),
+          jumlahTerbit: angka(r.jumlah_terbit),
+        })),
+      });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
   app.get("/api/unit/sekolah/nilai/:santriId", async (req, res) => {
     try {
       const sesi = sekolahWajib(req, res);
@@ -1086,6 +1157,67 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         ok: true,
         ...(await muatanNilai(s, semuaDiminta(req.body))),
         pesan: `Nilai ${mapel.nama} untuk ${s.nama} disimpan. Tekan Terbitkan nilai agar tampil di portal wali.`,
+      });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
+  /**
+   * Simpan banyak nilai sekaligus — satu baris untuk setiap mata kuliah pada tabel menu
+   * Nilai di kampus, sehingga satu mahasiswa bisa diisi seluruh mata kuliahnya sekali
+   * jalan tanpa membuka satu per satu.
+   *
+   * Baris tanpa nilai atau dengan nilai tidak sah dilewati dan dilaporkan, bukan
+   * menggagalkan seluruh isian. Seperti isian satu per satu, nilai yang disimpan selalu
+   * kembali berstatus belum terbit sampai tombol Terbitkan ditekan.
+   */
+  app.post("/api/unit/sekolah/nilai/banyak", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+      const s = await santriMilikUnit(sesi, req.body?.santriId, res);
+      if (!s) return;
+
+      const daftar = Array.isArray(req.body?.baris) ? req.body.baris.slice(0, 60) : [];
+      if (daftar.length === 0) return res.status(400).json({ pesan: "Belum ada nilai yang diisi." });
+
+      const semester = rapikan(req.body?.semester, 60) ?? (await semesterBerjalan()) ?? "";
+      let tersimpan = 0;
+      const dilewati = [];
+
+      for (const b of daftar) {
+        const sebutanBaris = rapikan(b?.nama, 80) ?? "Mata kuliah";
+        const angkaNilai = nilaiSah(b?.nilai);
+        if (angkaNilai === null) {
+          dilewati.push({ nama: sebutanBaris, alasan: "nilai harus angka 0–100" });
+          continue;
+        }
+        const mapel = await mapelTerdaftar(s.jenjang_id, b?.mapelId, b?.nama);
+        if (!mapel) {
+          dilewati.push({ nama: sebutanBaris, alasan: "belum terdaftar pada jenjang ini" });
+          continue;
+        }
+        const predikat = rapikan(b?.predikat, 8) ?? predikatDari(angkaNilai);
+        await tanya(
+          `insert into nilai (santri_id, mapel_id, semester, nilai, predikat, terbit, terbit_pada, diperbarui)
+           values ($1, $2, $3, $4, $5, false, null, now())
+           on conflict (santri_id, mapel_id, semester) do update
+             set nilai = excluded.nilai, predikat = excluded.predikat,
+                 terbit = false, terbit_pada = null, diperbarui = now()`,
+          [s.id, mapel.id, semester, angkaNilai, predikat],
+        );
+        tersimpan += 1;
+      }
+
+      res.json({
+        ok: true,
+        tersimpan,
+        dilewati,
+        ...(await muatanNilai(s, semuaDiminta(req.body))),
+        pesan: tersimpan
+          ? `${tersimpan} nilai ${s.nama} disimpan. Tekan Terbitkan nilai agar tampil di portal wali.`
+          : "Tidak ada nilai yang tersimpan.",
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
