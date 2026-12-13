@@ -155,6 +155,14 @@ function TabelHadir({
                     className="sticky left-0 z-10 max-w-[13rem] truncate border border-black/[0.06] bg-white px-2 py-1 text-left text-[10.5px] font-semibold whitespace-nowrap text-ink-900"
                   >
                     {o.nama}
+                    {o.ganda ? (
+                      <span
+                        title="Nama ini terdaftar di daftar dosen dan staf — satu kali absen mengisi kedua barisnya."
+                        className="ml-1.5 rounded bg-mint-100 px-1 py-0.5 text-[8px] font-bold text-persis-900"
+                      >
+                        dosen &amp; staf
+                      </span>
+                    ) : null}
                     {o.punyaWajah ? null : (
                       <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[8px] font-bold text-amber-800">
                         tanpa wajah
@@ -250,7 +258,7 @@ export default function Absensi() {
       <section className="rounded-2xl border border-black/[0.08] bg-white p-4">
         <KepalaKartu
           judul="Absensi"
-          keterangan="Daftar hadir dosen dan staf dalam satu bulan, seperti absensi di kertas: sel bertanda centang berarti hadir pada tanggal tersebut. Kehadiran tercatat otomatis dari layar absensi wajah — sekali sehari per orang."
+          keterangan="Daftar hadir dosen dan staf dalam satu bulan, seperti absensi di kertas: sel bertanda centang berarti hadir pada tanggal tersebut. Kehadiran tercatat otomatis dari layar absensi wajah — sekali sehari per orang. Bila satu nama terdaftar sebagai dosen sekaligus staf, satu kali absen mengisi kedua barisnya."
           angka={ringkas?.catatan ?? 0}
           labelAngka="Catatan"
           testidAngka="absensi-admin-jumlah"
@@ -328,6 +336,17 @@ export default function Absensi() {
                 <p className="text-[9.5px] font-bold tracking-[0.04em] text-ink-600 uppercase">Staf pernah hadir</p>
               </div>
             </div>
+
+            {(ringkas?.ganda ?? 0) > 0 ? (
+              <p
+                data-testid="absensi-admin-ganda"
+                className="mt-3 rounded-xl border border-persis-800/20 bg-mint-100 px-3 py-2 text-justify text-[10px] leading-relaxed text-persis-900"
+              >
+                {ringkas?.ganda} nama terdaftar sebagai dosen sekaligus staf (ditandai{" "}
+                <span className="font-bold">dosen &amp; staf</span>). Sekali absen lewat kamera mengisi kedua barisnya,
+                jadi kolom dosen dan kolom staf pada tanggal itu sama-sama terisi.
+              </p>
+            ) : null}
 
             {ringkas && ringkas.berwajah === 0 ? (
               <p
