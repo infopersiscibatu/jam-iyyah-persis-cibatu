@@ -20,6 +20,99 @@ async function bacaTanda(tanya, kunci) {
 }
 
 /**
+ * Nama orang disimpan dalam huruf besar.
+ *
+ * Setiap kolom di bawah ini dirapikan sekali (data lama), lalu dijaga oleh trigger
+ * sebelum simpan: apa pun yang diketik petugas — "ahmad fauzi" sekalipun — tersimpan
+ * sebagai "AHMAD FAUZI". Dengan begitu daftar di panel, portal wali, dan semua berkas
+ * PDF/Excel yang diekspor memakai huruf besar tanpa perlu diubah satu per satu.
+ *
+ * Nama lembaga, jenjang, jurusan, mata pelajaran, kategori tagihan, dan nama layanan
+ * sengaja tidak ikut: yang diminta hanya nama orang.
+ */
+const KOLOM_NAMA_ORANG = {
+  santri: ["nama", "wali_nama"],
+  alumni: ["nama"],
+  spmb_pendaftar: ["nama", "nama_wali"],
+  pengurus: ["nama"],
+  unit_dosen: ["nama"],
+  unit_staf: ["nama"],
+  absensi_kampus: ["nama"],
+  unit_pendidikan: ["pimpinan"],
+  admin_unit_sekolah: ["admin_sekolah", "admin_spmb", "admin_tu"],
+  pengguna: ["nama"],
+};
+
+/** Cari kolom yang benar-benar ada, supaya tabel lain tidak ikut gagal. */
+async function kolomAda(tanya, tabel) {
+  const { rows } = await tanya(
+    `select column_name from information_schema.columns
+      where table_schema = 'public' and table_name = $1`,
+    [tabel],
+  );
+  return rows.map((r) => r.column_name);
+}
+
+/**
+ * Rapikan nama yang sudah tersimpan, lalu pasang trigger penjaga.
+ * Dijalankan sekali saja (ditandai di tabel pengaturan); trigger tetap tinggal di
+ * database sesudahnya.
+ */
+async function siapkanNamaHurufBesar(tanya) {
+  if (await bacaTanda(tanya, "nama_huruf_besar")) return;
+  let gagal = 0;
+
+  for (const [tabel, kolom] of Object.entries(KOLOM_NAMA_ORANG)) {
+    try {
+      const ada = await kolomAda(tanya, tabel);
+      const dipakai = kolom.filter((k) => ada.includes(k));
+      if (dipakai.length === 0) continue;
+
+      for (const k of dipakai) {
+        await tanya(
+          `update public.${tabel} set ${k} = upper(btrim(${k}))
+            where ${k} is not null and ${k} <> upper(btrim(${k}))`,
+        );
+      }
+
+      const isi = dipakai.map((k) => `    new.${k} := upper(btrim(new.${k}));`).join("\n");
+      await tanya(
+        `create or replace function public.kapital_nama_${tabel}() returns trigger
+           language plpgsql as $fungsi$
+         begin
+${isi}
+           return new;
+         end;
+         $fungsi$`,
+      );
+      await tanya(`drop trigger if exists kapital_nama_${tabel} on public.${tabel}`);
+      await tanya(
+        `create trigger kapital_nama_${tabel} before insert or update on public.${tabel}
+           for each row execute function public.kapital_nama_${tabel}()`,
+      );
+    } catch (e) {
+      gagal += 1;
+      console.error(`Nama huruf besar pada ${tabel} belum siap:`, e.message);
+    }
+  }
+
+  /* Nama petugas ZIS disimpan di dalam pengaturan (bukan kolom tabel). */
+  try {
+    await tanya(
+      `update public.pengaturan
+          set nilai = jsonb_set(nilai, '{nama}', to_jsonb(upper(btrim(nilai->>'nama'))))
+        where kunci = 'admin_zis'
+          and coalesce(nilai->>'nama', '') <> ''`,
+    );
+  } catch (e) {
+    gagal += 1;
+    console.error("Nama petugas ZIS belum siap:", e.message);
+  }
+
+  if (gagal === 0) await tandai(tanya, "nama_huruf_besar", { versi: 1 });
+}
+
+/**
  * Penyesuaian skema yang aman dijalankan berulang.
  *
  * Dua kolom pada `mata_pelajaran` dipakai untuk menghubungkan mata kuliah dengan
@@ -65,6 +158,11 @@ async function isiBenih(tanya) {
 
 async function siapkanDatabase(tanya) {
   await siapkanSkema(tanya);
+  try {
+    await siapkanNamaHurufBesar(tanya);
+  } catch (e) {
+    console.error("Nama huruf besar belum siap:", e.message);
+  }
   return isiBenih(tanya);
 }
 
