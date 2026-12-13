@@ -39,7 +39,15 @@ const SEMUA_SEMESTER = [1, 2, 3, 4, 5, 6, 7, 8];
 /** Jenis pada borang: MKP/MKU (berkode) atau kode bebas seperti data lama. */
 type JenisIsian = "MKP" | "MKU" | "BEBAS";
 
-type BarisBaru = { kunci: number; nama: string; jenis: JenisIsian; kode: string; kelompok: string };
+type BarisBaru = {
+  kunci: number;
+  nama: string;
+  jenis: JenisIsian;
+  kode: string;
+  kelompok: string;
+  /** SKS yang diketik sebagai teks, kosong berarti belum diisi. */
+  sks: string;
+};
 
 let urutBaris = 0;
 const barisKosong = (jumlah = 4, jenis: JenisIsian = "MKP", awalan = ""): BarisBaru[] =>
@@ -49,6 +57,7 @@ const barisKosong = (jumlah = 4, jenis: JenisIsian = "MKP", awalan = ""): BarisB
     jenis,
     kode: jenis === "BEBAS" ? "" : awalan,
     kelompok: "",
+    sks: "",
   }));
 
 /** Singkatan program studi dari namanya, mis. "Pendidikan Agama Islam (PAI)" → PAI. */
@@ -113,6 +122,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
     nama: "",
     semester: 1,
     kelompok: "",
+    /* Bobot SKS sebagai teks supaya bisa dikosongkan. */
+    sks: "",
     /* Prodi pemakai MKU; kosong berarti semua prodi (data lama). */
     prodiMku: [] as string[],
   });
@@ -254,6 +265,7 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
       nama: sunting?.nama ?? "",
       semester: sunting?.semester && sunting.semester > 0 ? sunting.semester : (semesterBuka ?? 1),
       kelompok: sunting?.kelompok ?? "",
+      sks: sunting?.sks ? String(sunting.sks) : "",
       prodiMku: sunting && !sunting.jurusanId ? (sunting.jurusanIds ?? []) : [],
     });
     setGalatBorang(null);
@@ -270,6 +282,13 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
     }
     if (isian.jenis !== "BEBAS" && isian.nomor.trim() === "") {
       setGalatBorang(`Nomor kode belum diisi, misalnya ${awalan}01.`);
+      return;
+    }
+    /* SKS harus angka 1–12 bila diisi. */
+    const sksTeks = isian.sks.trim();
+    const sks = sksTeks === "" ? undefined : Number(sksTeks);
+    if (sks !== undefined && (!Number.isInteger(sks) || sks < 1 || sks > 12)) {
+      setGalatBorang("SKS harus angka 1 sampai 12, misalnya 3.");
       return;
     }
     /* MKU tidak lagi berlaku untuk semua prodi: pilih prodi pemakainya lebih dahulu. */
@@ -294,6 +313,7 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
         jurusanId: isian.jenis === "MKU" ? undefined : prodiAktif?.id,
         jurusanIds: isian.jenis === "MKU" ? isian.prodiMku : undefined,
         semester: modeSemester ? isian.semester : undefined,
+        sks,
       };
       const jawab = borang.sunting
         ? await ubahMapelUnit(borang.sunting.id, { ...kirim, aktif: borang.sunting.aktif })
@@ -390,7 +410,10 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
       ...b,
       tempel: "",
       baris: isi.map((n) => {
-        const [nama, kodeMentah, kelompok] = n.split(/[;\t]/).map((x) => (x ?? "").trim());
+        const [nama, kodeMentah, kelompok, sksMentah] = n
+          .split(/[;\t]/)
+          .map((x) => (x ?? "").trim());
+        const sksAngka = modeSemester ? (sksMentah ?? "").replace(/[^0-9]/g, "").slice(0, 2) : "";
         const kode = (kodeMentah ?? "").toUpperCase();
         const jenis = jenisDariKode(kode);
         return {
@@ -402,6 +425,7 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
               ? kode.slice(0, 20)
               : kodeDenganJenis(kode || awalanJenis(jenis, prodiKode), jenis, prodiKode),
           kelompok: (kelompok ?? "").slice(0, 40),
+          sks: sksAngka,
         };
       }),
     }));
@@ -428,6 +452,7 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
         nama: b.nama.trim(),
         kode: kodeDenganJenis(b.kode, b.jenis, prodiKode) || undefined,
         kelompok: b.kelompok.trim() || undefined,
+        sks: b.sks.trim() === "" ? undefined : Number(b.sks.trim()),
       }));
     if (baris.length === 0) {
       setGalatTabel(`Belum ada baris yang diisi. Isi nama ${t.materiKecil} lebih dahulu.`);
@@ -570,6 +595,13 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             <span className={m.semester > 0 ? "" : "font-semibold text-gold-700"}>
               {m.semester > 0 ? `${t.tingkat} ${m.semester}` : "belum ada semester"}
             </span>
+          ) : null}
+          {modeSemester ? (
+            m.sks > 0 ? (
+              <span className="font-semibold text-persis-900">{m.sks} SKS</span>
+            ) : (
+              <span className="text-ink-400">SKS belum diisi</span>
+            )
           ) : null}
           {m.kelompok ? <span>{m.kelompok}</span> : null}
           {m.jurusanId === "" && perluProgram ? (
@@ -966,6 +998,19 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                 maks={40}
                 onUbah={(v) => setIsian((b) => ({ ...b, kelompok: v }))}
               />
+              {modeSemester ? (
+                <Kolom
+                  label="SKS"
+                  nilai={isian.sks}
+                  testid="mapel-sks"
+                  placeholder="mis. 3"
+                  maks={2}
+                  onUbah={(v) =>
+                    setIsian((b) => ({ ...b, sks: v.replace(/[^0-9]/g, "").slice(0, 2) }))
+                  }
+                  petunjuk="Bobot SKS 1–12. Muncul pada daftar mata kuliah dan tabel kartu hasil studi."
+                />
+              ) : null}
             </div>
 
             <div
@@ -1072,7 +1117,13 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                     </button>
                   </div>
 
-                  <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-[5.5rem_1fr_1fr] sm:items-center">
+                  <div
+                    className={`mt-1.5 grid grid-cols-2 gap-1.5 sm:items-center ${
+                      modeSemester
+                        ? "sm:grid-cols-[5.5rem_1fr_1fr_3.5rem]"
+                        : "sm:grid-cols-[5.5rem_1fr_1fr]"
+                    }`}
+                  >
                     <select
                       data-testid={`mapel-tabel-jenis-${i}`}
                       value={b.jenis}
@@ -1104,6 +1155,23 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                       onChange={(e) => ubahBaris(b.kunci, { kelompok: e.target.value })}
                       className="order-4 col-span-2 w-full rounded-lg border border-black/[0.10] bg-white px-2.5 py-2 text-[11.5px] outline-none placeholder:text-ink-400 focus:border-persis-800/40 sm:order-3 sm:col-span-1"
                     />
+                    {modeSemester ? (
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        data-testid={`mapel-tabel-sks-${i}`}
+                        value={b.sks}
+                        maxLength={2}
+                        aria-label={`SKS baris ${i + 1}`}
+                        placeholder="SKS"
+                        onChange={(e) =>
+                          ubahBaris(b.kunci, {
+                            sks: e.target.value.replace(/[^0-9]/g, "").slice(0, 2),
+                          })
+                        }
+                        className="order-2 w-full min-w-0 rounded-lg border border-black/[0.10] bg-white px-1.5 py-2 text-center text-[11.5px] font-semibold outline-none placeholder:text-ink-400 focus:border-persis-800/40 sm:order-4"
+                      />
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -1148,7 +1216,7 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                 Ingin lebih cepat? Tempel daftarnya
               </p>
               <p className="mt-0.5 text-[10px] leading-relaxed text-ink-600">
-                Satu {t.materiKecil} setiap baris. Boleh juga berbentuk Nama; KODE; Kelompok —
+                Satu {t.materiKecil} setiap baris. Boleh juga berbentuk Nama; KODE; Kelompok; SKS —
                 awalan MKU/MKP pada kode menentukan jenisnya.
               </p>
               <textarea

@@ -554,6 +554,8 @@ type BarisNilaiTabel = {
   nama: string;
   /** Semester mata kuliah menurut menu Mata Kuliah (0 bila belum diisi). */
   semesterMapel: number;
+  /** Bobot SKS mata kuliah (0 bila belum diisi). */
+  sks: number;
   /** Program studi pemilik mata kuliah; kosong untuk MKU. */
   jurusan: string;
   /** Nilai yang sudah tersimpan untuk mata kuliah ini, bila ada. */
@@ -734,6 +736,7 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
       mapelId: m.id,
       nama: m.nama,
       semesterMapel: m.semester ?? 0,
+      sks: m.sks ?? 0,
       jurusan: m.jurusan ?? "",
       tersimpan: peta.get(m.id) ?? null,
       luarLingkup: false,
@@ -748,6 +751,7 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
         mapelId: n.mapelId,
         nama: n.mapel,
         semesterMapel: semesterNilai,
+        sks: 0,
         jurusan: "",
         tersimpan: n,
         luarLingkup: true,
@@ -1110,6 +1114,7 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
                           <p className="mt-0.5 text-[10px] leading-relaxed text-persis-900">
                             {[
                               r.semesterMapel ? `${t.tingkat} ${r.semesterMapel}` : "",
+                              r.sks > 0 ? `${r.sks} SKS` : "",
                               r.jurusan,
                               r.luarLingkup ? "di luar lingkup" : "",
                               r.tersimpan
