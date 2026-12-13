@@ -862,6 +862,12 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
   /** Penanda "tampilkan semua mata kuliah" dari badan permintaan. */
   const semuaDiminta = (body) => body?.semua === true || String(body?.semua ?? "") === "1";
 
+  /** Semester yang sedang dibuka lewat kartu semester 1–8 (null bila tidak dipilih). */
+  const semesterKeDiminta = (nilai) => {
+    const n = Number(nilai);
+    return Number.isInteger(n) && n >= 1 && n <= 8 ? n : null;
+  };
+
   const nilaiSah = (nilai) => {
     const n = Number(String(nilai ?? "").replace(",", "."));
     if (!Number.isFinite(n) || n < 0 || n > 100) return null;
@@ -911,6 +917,8 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     id: r.id,
     mapelId: r.mapel_id ?? "",
     mapel: r.mapel ?? "",
+    /* Semester mata kuliah menurut menu Mata Kuliah (0 bila belum diisi). */
+    mapelSemester: angka(r.mapel_semester),
     semester: r.semester ?? "",
     nilai: Number(r.nilai) || 0,
     predikat: r.predikat ?? "",
@@ -943,18 +951,21 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
   /**
    * Seluruh nilai & catatan tahfidz satu peserta, termasuk yang belum diterbitkan.
    *
-   * `semua` dipakai bila petugas sengaja membuka seluruh mata kuliah — mis. untuk
-   * memperbaiki nilai semester lama. Tanpa itu, pilihan mata kuliah mengikuti lingkup
-   * semester & program studi peserta tersebut.
+   * `semesterKe` adalah kartu semester 1–8 yang sedang dibuka pada halaman mahasiswa:
+   * nilai yang pernah disimpan tetap tersimpan, jadi semester yang sudah dilalui bisa
+   * dibuka kembali kapan saja. `semua` membuka seluruh mata kuliah tanpa melihat semester.
+   * Tanpa keduanya, pilihan mata kuliah mengikuti semester mahasiswa (dari kelasnya) dan
+   * program studinya.
    */
-  const muatanNilai = async (s, semua = false) => {
+  const muatanNilai = async (s, semua = false, semesterKe = null) => {
+    /* Seluruh nilai peserta dari semua semester — dipakai juga untuk rekap kartu semester. */
     const nilai = await tanya(
       `select n.id, n.mapel_id, n.semester, n.nilai, n.predikat, n.terbit, n.terbit_pada, n.diperbarui,
-              m.nama as mapel
+              m.nama as mapel, m.semester as mapel_semester
          from nilai n
          join mata_pelajaran m on m.id = n.mapel_id
         where n.santri_id = $1
-        order by m.nama`,
+        order by m.semester nulls last, m.nama`,
       [s.id],
     );
     /*
@@ -965,6 +976,12 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
      * semester/prodi (data lama) dan MKU (tanpa prodi) tetap ditampilkan.
      */
     const lingkup = await lingkupNilai(s, semua);
+    /*
+     * Semester yang dipakai daftar mata kuliah: kartu yang diklik, atau semester
+     * mahasiswa itu sendiri (dari kelasnya). Mata kuliah yang belum berisi semester tetap
+     * ditampilkan pada semester mana pun supaya tidak ada mata kuliah yang tak terjangkau.
+     */
+    const semesterDilihat = semua ? null : (semesterKe ?? lingkup.semester);
     const mapel = await tanya(
       `select m.id, m.nama, m.semester, m.kelompok, j.nama as jurusan_nama
          from mata_pelajaran m
@@ -975,10 +992,39 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         order by m.semester nulls last, m.kelompok nulls last, m.nama`,
       [
         s.jenjang_id,
-        lingkup.saring ? lingkup.semester : null,
+        lingkup.saring ? semesterDilihat : null,
         lingkup.saring ? (lingkup.prodi?.id ?? null) : null,
       ],
     );
+
+    /*
+     * Rekap kartu semester: berapa mata kuliah, berapa nilai yang sudah tersimpan, dan
+     * berapa yang sudah terbit pada tiap semester. Dihitung dari mata kuliah program studi
+     * mahasiswa ini, sehingga kartu semester selalu sejalan dengan tabelnya.
+     */
+    const rekap = await tanya(
+      `select m.semester as semester,
+              count(distinct m.id)::int as jumlah_mapel,
+              count(n.id)::int as jumlah_nilai,
+              (count(n.id) filter (where n.terbit))::int as jumlah_terbit
+         from mata_pelajaran m
+         left join nilai n on n.mapel_id = m.id and n.santri_id = $1
+        where m.aktif and m.jenjang_id = $2
+          and ($3::text is null or m.jurusan_id is null or m.jurusan_id = $3)
+        group by m.semester`,
+      [s.id, s.jenjang_id, lingkup.saring ? (lingkup.prodi?.id ?? null) : null],
+    );
+    const petaRekap = new Map(rekap.rows.map((r) => [Number(r.semester) || 0, r]));
+    const tanpaSemester = petaRekap.get(0) ?? null;
+    const kartuSemester = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+      const r = petaRekap.get(n) ?? null;
+      return {
+        semester: n,
+        mapel: angka(r?.jumlah_mapel),
+        nilai: angka(r?.jumlah_nilai),
+        terbit: angka(r?.jumlah_terbit),
+      };
+    });
     const setoran = await tanya(
       `select id, tanggal, juz, surah, ayat_mulai, ayat_selesai, materi, jenis, penilai, nilai, catatan, terbit, terbit_pada
          from setoran_tahfidz
@@ -1006,7 +1052,11 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         /* Program studi pemilik mata kuliah; kosong untuk MKU dan jenjang tanpa prodi. */
         jurusan: m.jurusan_nama ?? "",
       })),
-      lingkup,
+      lingkup: { ...lingkup, semesterDilihat },
+      /* Rekap per semester untuk kartu semester 1–8 pada halaman mahasiswa. */
+      semester: kartuSemester,
+      /* Mata kuliah yang belum berisi semester pada menu Mata Kuliah. */
+      mapelTanpaSemester: angka(tanpaSemester?.jumlah_mapel),
       nilai: daftarNilai,
       /* Tahfidz hanya berisi catatan setoran; capaian/target tidak dipakai lagi. */
       tahfidz: { setoran: daftarSetoran },
@@ -1118,7 +1168,11 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       if (!s) return;
       /* `semua=1` membuka seluruh mata kuliah, bukan hanya lingkup semester & prodi peserta. */
       const semua = String(req.query?.semua ?? "") === "1";
-      res.json({ ok: true, semesterBerjalan: await semesterBerjalan(), ...(await muatanNilai(s, semua)) });
+      res.json({
+        ok: true,
+        semesterBerjalan: await semesterBerjalan(),
+        ...(await muatanNilai(s, semua, semesterKeDiminta(req.query?.semester))),
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -1155,7 +1209,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       res.json({
         ok: true,
-        ...(await muatanNilai(s, semuaDiminta(req.body))),
+        ...(await muatanNilai(s, semuaDiminta(req.body), semesterKeDiminta(req.body?.semesterKe))),
         pesan: `Nilai ${mapel.nama} untuk ${s.nama} disimpan. Tekan Terbitkan nilai agar tampil di portal wali.`,
       });
     } catch (e) {
@@ -1214,7 +1268,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         ok: true,
         tersimpan,
         dilewati,
-        ...(await muatanNilai(s, semuaDiminta(req.body))),
+        ...(await muatanNilai(s, semuaDiminta(req.body), semesterKeDiminta(req.body?.semesterKe))),
         pesan: tersimpan
           ? `${tersimpan} nilai ${s.nama} disimpan. Tekan Terbitkan nilai agar tampil di portal wali.`
           : "Tidak ada nilai yang tersimpan.",
@@ -1252,7 +1306,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       res.json({
         ok: true,
-        ...(await muatanNilai(s, semuaDiminta(req.body))),
+        ...(await muatanNilai(s, semuaDiminta(req.body), semesterKeDiminta(req.body?.semesterKe))),
         pesan: "Nilai diperbarui dan perlu diterbitkan kembali agar perubahan tampil di portal wali.",
       });
     } catch (e) {
@@ -1274,7 +1328,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       if (!s) return;
 
       await tanya("delete from nilai where id = $1", [baris.id]);
-      res.json({ ok: true, ...(await muatanNilai(s, semuaDiminta(req.body))), pesan: "Nilai dihapus." });
+      res.json({ ok: true, ...(await muatanNilai(s, semuaDiminta(req.body), semesterKeDiminta(req.body?.semesterKe))), pesan: "Nilai dihapus." });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -1299,7 +1353,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         return res.json({
           ok: true,
           jumlah: 0,
-          ...(await muatanNilai(s, semuaDiminta(req.body))),
+          ...(await muatanNilai(s, semuaDiminta(req.body), semesterKeDiminta(req.body?.semesterKe))),
           pesan: "Tidak ada nilai baru untuk diterbitkan.",
         });
       }
@@ -1318,7 +1372,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         ok: true,
         jumlah,
         notifikasi: notifikasi ? { perangkat: notifikasi.perangkat, terkirim: notifikasi.terkirim } : null,
-        ...(await muatanNilai(s, semuaDiminta(req.body))),
+        ...(await muatanNilai(s, semuaDiminta(req.body), semesterKeDiminta(req.body?.semesterKe))),
         pesan: `Nilai ${s.nama} diterbitkan dan sudah tampil di portal wali.${catatanPengiriman(notifikasi)}`,
       });
     } catch (e) {
