@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SlugRouteImport } from './routes/$slug'
+import { Route as AbsensiSlugRouteImport } from './routes/absensi/$slug'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiTautanRouteImport } from './routes/api/tautan'
 import { Route as BerkasSplatRouteImport } from './routes/berkas/$'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const SlugRoute = SlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AbsensiSlugRoute = AbsensiSlugRouteImport.update({
+  id: '/absensi/$slug',
+  path: '/absensi/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -50,6 +56,7 @@ const ApiPublicBagikanSplatRoute = ApiPublicBagikanSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/absensi/$slug': typeof AbsensiSlugRoute
   '/api/$': typeof ApiSplatRoute
   '/api/tautan': typeof ApiTautanRoute
   '/berkas/$': typeof BerkasSplatRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/absensi/$slug': typeof AbsensiSlugRoute
   '/api/$': typeof ApiSplatRoute
   '/api/tautan': typeof ApiTautanRoute
   '/berkas/$': typeof BerkasSplatRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/absensi/$slug': typeof AbsensiSlugRoute
   '/api/$': typeof ApiSplatRoute
   '/api/tautan': typeof ApiTautanRoute
   '/berkas/$': typeof BerkasSplatRoute
@@ -77,6 +86,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$slug'
+    | '/absensi/$slug'
     | '/api/$'
     | '/api/tautan'
     | '/berkas/$'
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$slug'
+    | '/absensi/$slug'
     | '/api/$'
     | '/api/tautan'
     | '/berkas/$'
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$slug'
+    | '/absensi/$slug'
     | '/api/$'
     | '/api/tautan'
     | '/berkas/$'
@@ -102,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SlugRoute: typeof SlugRoute
+  AbsensiSlugRoute: typeof AbsensiSlugRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiTautanRoute: typeof ApiTautanRoute
   BerkasSplatRoute: typeof BerkasSplatRoute
@@ -122,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/$slug'
       fullPath: '/$slug'
       preLoaderRoute: typeof SlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/absensi/$slug': {
+      id: '/absensi/$slug'
+      path: '/absensi/$slug'
+      fullPath: '/absensi/$slug'
+      preLoaderRoute: typeof AbsensiSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/$': {
@@ -158,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SlugRoute: SlugRoute,
+  AbsensiSlugRoute: AbsensiSlugRoute,
   ApiSplatRoute: ApiSplatRoute,
   ApiTautanRoute: ApiTautanRoute,
   BerkasSplatRoute: BerkasSplatRoute,
