@@ -45,6 +45,11 @@ let keadaan: ProfilGabungan = awal;
 let janji: Promise<ProfilGabungan> | null = null;
 const pendengar = new Set<(v: ProfilGabungan) => void>();
 
+/** Nama orang selalu ditulis huruf besar, termasuk nama pimpinan lembaga. */
+function kapital(nilai: string): string {
+  return nilai.toLocaleUpperCase("id-ID");
+}
+
 function pilih<T>(nilaiBaru: T | null | undefined, cadangan: T): T {
   if (nilaiBaru === null || nilaiBaru === undefined) return cadangan;
   if (typeof nilaiBaru === "string" && nilaiBaru.trim() === "") return cadangan;
@@ -60,7 +65,7 @@ function gabung(j: Jawaban): ProfilGabungan {
     identitas: {
       logo: pilih(i.logo, identitasStatis.logo),
       logoAlt: pilih(i.logoAlt, "Logo Persatuan Islam (PERSIS)"),
-      pimpinan: pilih(i.pimpinan, identitasStatis.pimpinan),
+      pimpinan: kapital(pilih(i.pimpinan, identitasStatis.pimpinan)),
       nama: pilih(i.nama, identitasStatis.nama),
       namaLengkap: pilih(i.namaLengkap, identitasStatis.namaLengkap),
       wilayah: pilih(i.wilayah, identitasStatis.wilayah),
