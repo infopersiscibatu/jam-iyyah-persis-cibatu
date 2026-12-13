@@ -85,6 +85,31 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
     return { dosen: dosen.rows, staf: staf.rows };
   };
 
+  /**
+   * Isi kedua dropdown. `kembarStaf`/`kembarDosen` menunjuk baris orang yang sama pada
+   * daftar seberang, supaya layar absensi bisa mengisi kolom lainnya secara otomatis
+   * begitu satu nama dipilih. Aturan namanya sama dengan saat mencatat kehadiran.
+   */
+  const pilihanOrang = (orang) => {
+    const semua = ratakan(orang);
+    const pasangan = (target, jenisLain) => {
+      const cocok = semua.find((r) => r.jenis === jenisLain && __mNama.namaSama(r.nama, target.nama));
+      return cocok ? String(cocok.id) : null;
+    };
+    return {
+      dosen: orang.dosen.map((o) => ({
+        id: String(o.id),
+        nama: o.nama ?? "",
+        kembarStaf: pasangan(o, "staf"),
+      })),
+      staf: orang.staf.map((o) => ({
+        id: String(o.id),
+        nama: o.nama ?? "",
+        kembarDosen: pasangan(o, "dosen"),
+      })),
+    };
+  };
+
   /** Semua orang kampus dalam satu daftar: [{ jenis, id, nama }]. */
   const ratakan = (orang) => [
     ...orang.dosen.map((o) => ({ jenis: "dosen", id: o.id, nama: o.nama ?? "" })),
@@ -144,14 +169,15 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
       if (!unit) return res.status(404).json({ pesan: "Belum ada unit kampus yang aktif." });
       const ada = await pastikanMode();
       const orang = await daftarOrang(unit.id);
+      const pilihan = pilihanOrang(orang);
       const hari = await tanggalHariIni();
       res.json({
         ok: true,
         unit: { id: unit.id, nama: unit.nama },
         tanggal: hari?.tanggal ?? null,
-        /** Pilihan pada dua dropdown layar absensi. */
-        dosen: orang.dosen.map((o) => ({ id: String(o.id), nama: o.nama ?? "" })),
-        staf: orang.staf.map((o) => ({ id: String(o.id), nama: o.nama ?? "" })),
+        /** Pilihan pada dua dropdown layar absensi (beserta pasangannya, bila ada). */
+        dosen: pilihan.dosen,
+        staf: pilihan.staf,
         terdaftar: { dosen: orang.dosen.length, staf: orang.staf.length },
         /** false bila kolom mode belum bisa ditambahkan: kehadiran dicatat sebagai offline. */
         modeTersedia: ada,
