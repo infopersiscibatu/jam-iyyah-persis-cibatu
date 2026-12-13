@@ -13,8 +13,6 @@ import {
   type StafUnit,
 } from "../../lib/unitKampus";
 import { KerangkaDaftar } from "../../components/Kerangka";
-import PerekamWajah from "../../components/unit/PerekamWajah";
-import { hapusWajahUnit, simpanWajahUnit } from "../../lib/absensiKampus";
 
 /**
  * Menu Staf di Admin Kampus.
@@ -36,9 +34,6 @@ export default function Staf() {
   });
   const [isian, setIsian] = useState({ nama: "", jabatan: "" });
   const [sibuk, setSibuk] = useState(false);
-  /* Wajah untuk absensi: sidik wajah staf disimpan lewat borang kamera. */
-  const [wajah, setWajah] = useState<{ buka: boolean; target: StafUnit | null }>({ buka: false, target: null });
-  const [sibukWajah, setSibukWajah] = useState(false);
 
   const muat = useCallback(async () => {
     setMemuat(true);
@@ -111,49 +106,6 @@ export default function Staf() {
     }
   };
 
-  const simpanWajah = async (sidik: number[]) => {
-    if (!wajah.target) return;
-    setSibukWajah(true);
-    setGalat(null);
-    try {
-      const jawab = await simpanWajahUnit("staf", wajah.target.id, sidik);
-      setPesan(jawab.pesan ?? "Wajah tersimpan.");
-      beritahu("sukses", jawab.pesan ?? "Wajah tersimpan.");
-      setWajah({ buka: false, target: null });
-      await muat();
-    } catch (e) {
-      const teks = e instanceof Error ? e.message : "Wajah belum bisa disimpan.";
-      setGalat(teks);
-      beritahu("galat", teks);
-    } finally {
-      setSibukWajah(false);
-    }
-  };
-
-  const hapusWajah = async () => {
-    if (!wajah.target) return;
-    const ya = await mintaKonfirmasi(`Hapus wajah ${wajah.target.nama}? Absensinya tidak lagi dikenali wajah.`, {
-      judul: "Hapus Wajah",
-      labelYa: "Ya, hapus",
-    });
-    if (!ya) return;
-    setSibukWajah(true);
-    setGalat(null);
-    try {
-      const jawab = await hapusWajahUnit("staf", wajah.target.id);
-      setPesan(jawab.pesan ?? "Wajah dihapus.");
-      beritahu("sukses", jawab.pesan ?? "Wajah dihapus.");
-      setWajah({ buka: false, target: null });
-      await muat();
-    } catch (e) {
-      const teks = e instanceof Error ? e.message : "Wajah belum bisa dihapus.";
-      setGalat(teks);
-      beritahu("galat", teks);
-    } finally {
-      setSibukWajah(false);
-    }
-  };
-
   const disaring = daftar.filter((s) => {
     const kata = cari.trim().toLowerCase();
     if (!kata) return true;
@@ -214,26 +166,8 @@ export default function Staf() {
                   <span className="mt-1 inline-block rounded-full bg-cream-100 px-2 py-0.5 text-[9.5px] font-bold text-persis-900">
                     {s.jabatan}
                   </span>
-                  <span
-                    className={`mt-1 ml-1 inline-block rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
-                      s.punyaWajah ? "bg-persis-50 text-persis-900" : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    {s.punyaWajah ? "wajah tersimpan" : "wajah belum ada"}
-                  </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid={`staf-wajah-${s.id}`}
-                    onClick={() => setWajah({ buka: true, target: s })}
-                    aria-label={`Simpan wajah ${s.nama}`}
-                    className={`grid h-8 w-8 place-items-center rounded-lg border ${
-                      s.punyaWajah ? "border-persis-800/25 bg-persis-50 text-persis-900" : "border-black/[0.10] text-persis-900"
-                    }`}
-                  >
-                    <Icon name="eye" className="h-3.5 w-3.5" />
-                  </button>
                   <button
                     type="button"
                     data-testid={`staf-ubah-${s.id}`}
@@ -260,8 +194,7 @@ export default function Staf() {
 
         <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[10.5px] leading-relaxed text-ink-600">
           {daftar.length} staf terdaftar. Daftar ini hanya memuat staf {t.statUnit.toLowerCase()} yang sedang masuk.
-          Tombol <Icon name="eye" className="inline h-3 w-3 align-[-1px]" /> menyimpan wajah staf untuk absensi
-          wajah di{}
+          Kehadiran staf dicatat lewat tombol Absen di{}
           <a
             href="#/absensi/kampus"
             target="_blank"
@@ -317,45 +250,6 @@ export default function Staf() {
         </Lembar>
       ) : null}
 
-      {wajah.buka && wajah.target ? (
-        <Lembar
-          testid="staf-wajah-borang"
-          judul={`Wajah ${wajah.target.nama}`}
-          keterangan="Wajah ini dipakai layar absensi kampus untuk mencatat kehadiran."
-          onTutup={() => setWajah({ buka: false, target: null })}
-          aksi={
-            <span className="flex items-center gap-2">
-              {wajah.target.punyaWajah ? (
-                <button
-                  type="button"
-                  data-testid="staf-wajah-hapus"
-                  disabled={sibukWajah}
-                  onClick={() => void hapusWajah()}
-                  className="rounded-full border border-rose-200 px-3 py-2 text-[11px] font-semibold text-rose-600 disabled:opacity-50"
-                >
-                  Hapus wajah
-                </button>
-              ) : null}
-              <button
-                type="button"
-                data-testid="staf-wajah-tutup"
-                onClick={() => setWajah({ buka: false, target: null })}
-                className="rounded-full bg-persis-900 px-4 py-2.5 text-[11.5px] font-bold text-white"
-              >
-                Tutup
-              </button>
-            </span>
-          }
-        >
-          <PerekamWajah
-            testid="staf-wajah"
-            nama={wajah.target.nama}
-            onSidik={async (sidik) => {
-              await simpanWajah(sidik);
-            }}
-          />
-        </Lembar>
-      ) : null}
     </div>
   );
 }

@@ -15,10 +15,11 @@ import {
 /**
  * Menu Absensi di Admin Kampus.
  *
- * Kehadiran dosen & staf dari layar absensi wajah (#/absensi/kampus) disusun sebagai
- * daftar hadir bulanan seperti di kertas: satu baris untuk setiap orang, satu kolom
- * untuk setiap tanggal. Sel bertanda centang berarti orang itu hadir pada tanggal
- * tersebut; jam masuknya tampil saat disentuh. Dosen dan staf dipisah pada dua tabel.
+ * Kehadiran dosen & staf dari layar absensi (#/absensi/kampus) disusun sebagai daftar
+ * hadir bulanan seperti di kertas: satu baris untuk setiap orang, satu kolom untuk
+ * setiap tanggal. Sel bertanda centang berarti hadir di kampus (offline); sel bertulis
+ * "Online" berarti hadir daring. Jam masuknya tampil saat disentuh. Dosen dan staf
+ * dipisah pada dua tabel.
  */
 
 /** Bulan berjalan menurut perangkat dalam bentuk YYYY-MM. */
@@ -163,11 +164,6 @@ function TabelHadir({
                         dosen &amp; staf
                       </span>
                     ) : null}
-                    {o.punyaWajah ? null : (
-                      <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[8px] font-bold text-amber-800">
-                        tanpa wajah
-                      </span>
-                    )}
                   </th>
                   {tanggal.map((t) => {
                     const i = info(t);
@@ -184,11 +180,15 @@ function TabelHadir({
                             type="button"
                             disabled={sibuk === catatan.id}
                             onClick={() => onHapus(o, t, catatan)}
-                            aria-label={`${o.nama} hadir tanggal ${t} ${namaBulan(bulan)} pukul ${catatan.jam} WIB — tekan untuk menghapus catatan`}
-                            title={`${o.nama} · ${t} ${namaBulan(bulan)} · ${catatan.jam} WIB — tekan untuk menghapus`}
-                            className="mx-auto grid h-6 w-6 place-items-center rounded-md bg-mint-100 text-persis-900 transition active:scale-95 disabled:opacity-40"
+                            aria-label={`${o.nama} hadir ${catatan.mode === "online" ? "online" : "offline"} tanggal ${t} ${namaBulan(bulan)} pukul ${catatan.jam} WIB — tekan untuk menghapus catatan`}
+                            title={`${o.nama} · ${t} ${namaBulan(bulan)} · ${catatan.jam} WIB · ${catatan.mode === "online" ? "Online" : "Hadir di kampus"} — tekan untuk menghapus`}
+                            className="mx-auto grid h-6 min-w-6 place-items-center rounded-md bg-mint-100 px-0.5 text-persis-900 transition active:scale-95 disabled:opacity-40"
                           >
-                            <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.8} />
+                            {catatan.mode === "online" ? (
+                              <span className="text-[6.5px] leading-none font-bold tracking-tight">Online</span>
+                            ) : (
+                              <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.8} />
+                            )}
                           </button>
                         ) : (
                           <span className="block h-6" aria-hidden="true" />
@@ -258,7 +258,7 @@ export default function Absensi() {
       <section className="rounded-2xl border border-black/[0.08] bg-white p-4">
         <KepalaKartu
           judul="Absensi"
-          keterangan="Daftar hadir dosen dan staf dalam satu bulan, seperti absensi di kertas: sel bertanda centang berarti hadir pada tanggal tersebut. Kehadiran tercatat otomatis dari layar absensi wajah — sekali sehari per orang. Bila satu nama terdaftar sebagai dosen sekaligus staf, satu kali absen mengisi kedua barisnya."
+          keterangan="Daftar hadir dosen dan staf dalam satu bulan, seperti absensi di kertas: sel bertanda centang berarti hadir di kampus (offline), sel bertulis “Online” berarti hadir daring. Kehadiran dicatat dari layar absensi — sekali sehari per orang. Bila satu nama terdaftar sebagai dosen sekaligus staf, satu kali absen mengisi kedua barisnya."
           angka={ringkas?.catatan ?? 0}
           labelAngka="Catatan"
           testidAngka="absensi-admin-jumlah"
@@ -270,8 +270,8 @@ export default function Absensi() {
               data-testid="absensi-admin-buka-layar"
               className="flex w-full items-center justify-center gap-2 rounded-full bg-persis-900 py-2.5 text-[11.5px] font-semibold text-white"
             >
-              <Icon name="eye" className="h-[15px] w-[15px]" />
-              Buka layar absensi wajah
+              <Icon name="check" className="h-[15px] w-[15px]" />
+              Buka layar absensi
             </a>
           }
         />
@@ -343,18 +343,8 @@ export default function Absensi() {
                 className="mt-3 rounded-xl border border-persis-800/20 bg-mint-100 px-3 py-2 text-justify text-[10px] leading-relaxed text-persis-900"
               >
                 {ringkas?.ganda} nama terdaftar sebagai dosen sekaligus staf (ditandai{" "}
-                <span className="font-bold">dosen &amp; staf</span>). Sekali absen lewat kamera mengisi kedua barisnya,
-                jadi kolom dosen dan kolom staf pada tanggal itu sama-sama terisi.
-              </p>
-            ) : null}
-
-            {ringkas && ringkas.berwajah === 0 ? (
-              <p
-                data-testid="absensi-admin-belum-ada-wajah"
-                className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-justify text-[10.5px] leading-relaxed text-amber-800"
-              >
-                Belum ada wajah tersimpan, jadi absensi belum bisa dipakai. Buka menu <strong>Dosen</strong> atau{" "}
-                <strong>Staf</strong>, tekan tombol <strong>mata</strong> pada baris orangnya, lalu simpan wajahnya.
+                <span className="font-bold">dosen &amp; staf</span>). Sekali absen mengisi kedua barisnya, jadi kolom
+                dosen dan kolom staf pada tanggal itu sama-sama terisi.
               </p>
             ) : null}
 
@@ -383,10 +373,10 @@ export default function Absensi() {
             />
 
             <p className="mt-3 border-t border-black/[0.06] pt-2 text-[9.5px] leading-relaxed text-ink-600">
-              Tanda centang berarti hadir. Ketuk centangnya untuk menghapus catatan pada tanggal itu. Kolom bertanda
-              gelap adalah hari ini; kolom Sabtu–Minggu diberi warna berbeda. {ringkas?.berwajah ?? 0} orang sudah
-              menyimpan wajah — wajah disimpan sebagai sidik angka, bukan foto. Kehadiran dicatat dari layar absensi di
-              alamat <strong>/absensi/kampus</strong>.
+              Tanda centang berarti hadir di kampus (offline); tulisan <strong>Online</strong> berarti hadir daring.
+              Ketuk selnya untuk menghapus catatan pada tanggal itu. Kolom bertanda gelap adalah hari ini; kolom
+              Sabtu–Minggu diberi warna berbeda. {ringkas?.online ?? 0} dari {ringkas?.catatan ?? 0} catatan dicatat
+              online. Kehadiran diisi dari layar absensi di alamat <strong>/absensi/kampus</strong>.
             </p>
           </>
         ) : null}
