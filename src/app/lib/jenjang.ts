@@ -59,6 +59,8 @@ export type UnitTampil = {
   gambar: string;
   /** Gambar yang diunggah sendiri lewat panel admin; kosong bila belum ada. */
   gambarKhusus: string;
+  /** Logo unit dari menu Sekolah di panel Admin Pusat; kosong berarti belum diunggah. */
+  logo: string;
   alumni: number;
   jurusan: string[];
   ekstra: string[];
@@ -96,7 +98,12 @@ export type JenjangGabungan = {
 };
 
 type Jawaban = {
-  halaman?: { judul?: string | null; pengantar?: string | null; gambarUrl?: string | null; gambarAlt?: string | null };
+  halaman?: {
+    judul?: string | null;
+    pengantar?: string | null;
+    gambarUrl?: string | null;
+    gambarAlt?: string | null;
+  };
   jenjang?: {
     id: string;
     slug: string;
@@ -135,6 +142,8 @@ type Jawaban = {
     berdiri?: number | null;
     jam?: string | null;
     gambarUrl?: string | null;
+    /** Logo unit (sekolah/madrasah/kampus) yang diunggah lewat menu Sekolah. */
+    logoUrl?: string | null;
     jumlahAlumni?: number | null;
     jurusan?: string[] | null;
     ekstrakurikuler?: string[] | null;
@@ -201,6 +210,7 @@ function dariStatisUnit(): UnitTampil[] {
     jam: String(u.jam ?? ""),
     gambar: String(u.gambar ?? ""),
     gambarKhusus: "",
+    logo: "",
     alumni: 0,
     jurusan: Array.isArray(u.jurusan) ? (u.jurusan as string[]) : [],
     ekstra: Array.isArray(u.ekstra) ? (u.ekstra as string[]) : [],
@@ -243,7 +253,13 @@ function gabung(j: Jawaban | null): JenjangGabungan {
   const jurusanBawaan = dariStatisJurusan();
 
   if (!j) {
-    return { halaman: halamanBawaan, jenjang: bawaan, unit: unitBawaan, jurusan: jurusanBawaan, dariDatabase: false };
+    return {
+      halaman: halamanBawaan,
+      jenjang: bawaan,
+      unit: unitBawaan,
+      jurusan: jurusanBawaan,
+      dariDatabase: false,
+    };
   }
 
   const peta = new Map(bawaan.map((b) => [b.slug, b]));
@@ -273,9 +289,10 @@ function gabung(j: Jawaban | null): JenjangGabungan {
             tagline: teks(d.tagline, dasar.tagline),
             rentang: teks(d.rentang, dasar.rentang),
             /* Angka peserta didik mengikuti data siswa/mahasiswa bila tersedia. */
-            jumlah: d.jumlahPeserta === null || d.jumlahPeserta === undefined
-              ? teks(d.jumlah, dasar.jumlah)
-              : String(d.jumlahPeserta),
+            jumlah:
+              d.jumlahPeserta === null || d.jumlahPeserta === undefined
+                ? teks(d.jumlah, dasar.jumlah)
+                : String(d.jumlahPeserta),
             satuan: teks(d.satuan, dasar.satuan),
             lokasi: teks(d.lokasi, dasar.lokasi),
             tone: teks(d.tone, dasar.tone),
@@ -290,7 +307,8 @@ function gabung(j: Jawaban | null): JenjangGabungan {
 
   const h = j.halaman ?? {};
   const unit = j.unit && j.unit.length > 0 ? j.unit.map((u) => gabungUnit(u)) : unitBawaan;
-  const jurusan = j.jurusan && j.jurusan.length > 0 ? j.jurusan.map((p) => gabungJurusan(p)) : jurusanBawaan;
+  const jurusan =
+    j.jurusan && j.jurusan.length > 0 ? j.jurusan.map((p) => gabungJurusan(p)) : jurusanBawaan;
 
   return {
     halaman: {
@@ -329,6 +347,7 @@ const UNIT_KOSONG: UnitTampil = {
   jam: "",
   gambar: "",
   gambarKhusus: "",
+  logo: "",
   alumni: 0,
   jurusan: [],
   ekstra: [],
@@ -375,16 +394,21 @@ function gabungUnit(u: NonNullable<Jawaban["unit"]>[number]): UnitTampil {
     jam: u.jam ?? dasar.jam,
     gambar: teks(u.gambarUrl, fotoBawaanUnit(u.slug, u.jenjangSlug, dasar.gambar)),
     gambarKhusus: (u.gambarUrl ?? "").trim(),
+    logo: (u.logoUrl ?? "").trim(),
     alumni: Number(u.jumlahAlumni ?? 0),
     jurusan: Array.isArray(u.jurusan) ? u.jurusan : [],
-    ekstra: Array.isArray(u.ekstrakurikuler) && u.ekstrakurikuler.length > 0 ? u.ekstrakurikuler : dasar.ekstra,
+    ekstra:
+      Array.isArray(u.ekstrakurikuler) && u.ekstrakurikuler.length > 0
+        ? u.ekstrakurikuler
+        : dasar.ekstra,
     fasilitas: Array.isArray(u.fasilitas) ? u.fasilitas : [],
     aktif: u.aktif !== false,
   };
 }
 
 function gabungJurusan(p: NonNullable<Jawaban["jurusan"]>[number]): JurusanTampil {
-  const dasar = dariStatisJurusan().find((b) => b.slug === p.slug) ?? dariStatisJurusan()[0] ?? JURUSAN_KOSONG;
+  const dasar =
+    dariStatisJurusan().find((b) => b.slug === p.slug) ?? dariStatisJurusan()[0] ?? JURUSAN_KOSONG;
   return {
     id: p.id,
     slug: p.slug,
@@ -400,7 +424,11 @@ function gabungJurusan(p: NonNullable<Jawaban["jurusan"]>[number]): JurusanTampi
 }
 
 /** Gambar bawaan sebuah unit: gambar unit bawaan, atau gambar jenjangnya. */
-function fotoBawaanUnit(slug: string, jenjangSlug: string | null | undefined, cadangan: string): string {
+function fotoBawaanUnit(
+  slug: string,
+  jenjangSlug: string | null | undefined,
+  cadangan: string,
+): string {
   const unitBawaan = dariStatisUnit().find((u) => u.slug === slug);
   if (unitBawaan?.gambar) return unitBawaan.gambar;
   const jenjang = dariStatis().find((j) => j.slug === (jenjangSlug ?? ""));
@@ -451,7 +479,9 @@ export function segarkanJenjang(): Promise<JenjangGabungan> {
       return keadaan;
     })
     .catch(() => keadaan)
-    .finally(() => { janji = null; });
+    .finally(() => {
+      janji = null;
+    });
   return janji;
 }
 

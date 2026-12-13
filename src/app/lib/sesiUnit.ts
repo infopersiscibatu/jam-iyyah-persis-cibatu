@@ -9,7 +9,13 @@ import { setIstilahUnit, type Istilah } from "./istilah";
 
 const KUNCI = "pc-persis-unit-sesi";
 
-export type UnitSekolah = { id: string; nama: string; jenjang: string };
+export type UnitSekolah = {
+  id: string;
+  nama: string;
+  jenjang: string;
+  /** Logo sekolah dari menu Sekolah (Admin Pusat); kosong berarti belum diunggah. */
+  logo?: string;
+};
 
 export type SesiUnit = {
   jenis: string;
@@ -136,6 +142,10 @@ const langganan = (dengar: () => void) => {
 };
 
 export function useSesiUnit() {
-  const sekarang = useSyncExternalStore(langganan, () => keadaan, () => keadaan);
+  const sekarang = useSyncExternalStore(
+    langganan,
+    () => keadaan,
+    () => keadaan,
+  );
   return { token: sekarang.token, sesi: sekarang.sesi, masuk: sekarang.token !== "" };
 }

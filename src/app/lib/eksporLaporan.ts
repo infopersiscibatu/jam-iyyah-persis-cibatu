@@ -104,7 +104,8 @@ const barisKeterangan = (laporan: JawabanLaporan, opsi: OpsiEksporLaporan) => {
   return bagian.filter(Boolean).join(" · ");
 };
 
-const subNama = (baris: BarisLaporan) => [baris.kelas, baris.programNama].filter(Boolean).join(" · ");
+const subNama = (baris: BarisLaporan) =>
+  [baris.kelas, baris.programNama].filter(Boolean).join(" · ");
 
 const simpanBlob = (blob: Blob, nama: string) => {
   const tautan = document.createElement("a");
@@ -122,7 +123,10 @@ const simpanBlob = (blob: Blob, nama: string) => {
 /* ================================== Excel ================================== */
 
 /** Berkas .xlsx bergaya sama dengan tabel di layar; angkanya berupa angka asli. */
-export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEksporLaporan): Promise<Blob> {
+export async function buatLaporanExcel(
+  laporan: JawabanLaporan,
+  opsi: OpsiEksporLaporan,
+): Promise<Blob> {
   const ExcelJS = (await import("exceljs")).default;
 
   const kolom = laporan.kolom;
@@ -142,7 +146,7 @@ export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEkspor
   const lembar = buku.addWorksheet("Laporan", {
     pageSetup: {
       orientation: "landscape",
-      paperSize: 9, /* A4 */
+      paperSize: 9 /* A4 */,
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
@@ -186,6 +190,24 @@ export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEkspor
 
   lembar.getRow(4).height = 6;
 
+  /*
+   * Logo kop di pojok kanan atas lembar Excel — logo sekolah bila sudah diunggah di menu
+   * Sekolah, kalau tidak logo lembaga. Bila gambarnya gagal dibaca, kop tetap berjalan
+   * dengan tulisan saja.
+   */
+  const logoExcel = await ambilLogo(opsi.logo);
+  if (logoExcel) {
+    const idGambar = buku.addImage({
+      base64: logoExcel.dataUrl,
+      extension: logoExcel.format === "JPEG" ? "jpeg" : "png",
+    });
+    lembar.addImage(idGambar, {
+      tl: { col: Math.max(1, kolomAkhir - 0.6), row: 0.06 },
+      ext: { width: 42, height: 42 },
+      editAs: "oneCell",
+    });
+  }
+
   /* ------------------------------ kepala tabel ------------------------------ */
   const barisKepala = lembar.getRow(5);
   barisKepala.height = 32;
@@ -217,7 +239,9 @@ export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEkspor
     selNama.value = {
       richText: [
         { font: { bold: true, size: 10, color: { argb: argb(WARNA.tinta) } }, text: b.nama },
-        ...(anak ? [{ font: { size: 8, color: { argb: argb(WARNA.abuAbu) } }, text: `\n${anak}` }] : []),
+        ...(anak
+          ? [{ font: { size: 8, color: { argb: argb(WARNA.abuAbu) } }, text: `\n${anak}` }]
+          : []),
       ],
     };
     selNama.alignment = { vertical: "top", wrapText: true };
@@ -244,13 +268,20 @@ export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEkspor
     selLunas.numFmt = '"Rp"#,##0';
     selLunas.font = { bold: true, size: 10, color: { argb: argb(WARNA.persis) } };
     selLunas.alignment = { horizontal: "right", vertical: "middle" };
-    selLunas.border = { ...garisBawah, left: { style: "thin", color: { argb: argb(WARNA.garis) } } };
+    selLunas.border = {
+      ...garisBawah,
+      left: { style: "thin", color: { argb: argb(WARNA.garis) } },
+    };
     selLunas.note = `${b.jumlahLunas} ${satuan} lunas dari ${rupiah(b.ditagih)} yang ditagihkan`;
 
     const selSisa = lembar.getCell(nomor, kolomSisa);
     selSisa.value = b.tunggakan;
     selSisa.numFmt = '"Rp"#,##0';
-    selSisa.font = { bold: true, size: 10, color: { argb: argb(b.tunggakan > 0 ? WARNA.merah : WARNA.abuAbu) } };
+    selSisa.font = {
+      bold: true,
+      size: 10,
+      color: { argb: argb(b.tunggakan > 0 ? WARNA.merah : WARNA.abuAbu) },
+    };
     selSisa.alignment = { horizontal: "right", vertical: "middle" };
     selSisa.border = garisBawah;
     selSisa.note =
@@ -280,13 +311,20 @@ export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEkspor
   isiJumlah(kolomNama, "Jumlah lunas", "left");
   kolom.forEach((k, urutan) => {
     const jumlah = jumlahKolom.get(k.kunci);
-    isiJumlah(kolomAwalBulan + urutan, jumlah && jumlah.lunas > 0 ? angkaRingkas(jumlah.lunas) : "–", "center");
+    isiJumlah(
+      kolomAwalBulan + urutan,
+      jumlah && jumlah.lunas > 0 ? angkaRingkas(jumlah.lunas) : "–",
+      "center",
+    );
   });
 
   const jumlahLunas = isiJumlah(kolomLunas, laporan.ringkasan.lunas, "right");
   jumlahLunas.numFmt = '"Rp"#,##0';
   jumlahLunas.font = { bold: true, size: 10, color: { argb: argb(WARNA.persis) } };
-  jumlahLunas.border = { ...garisAtas, left: { style: "thin", color: { argb: argb(WARNA.garis) } } };
+  jumlahLunas.border = {
+    ...garisAtas,
+    left: { style: "thin", color: { argb: argb(WARNA.garis) } },
+  };
 
   const jumlahSisa = isiJumlah(kolomSisa, laporan.ringkasan.tunggakan, "right");
   jumlahSisa.numFmt = '"Rp"#,##0';
@@ -306,11 +344,17 @@ export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEkspor
     nomorCatatan += 1;
   };
 
-  catatan("Tanda sel: ✓ sudah dibayar · ✓ kuning menunggu verifikasi · X belum dibayar · – belum ditagihkan.");
-  catatan("Angka pada kolom Total lunas dan Sisa tunggakan bisa langsung dijumlahkan di Excel. Arahkan kursor ke sel untuk melihat keterangannya.");
+  catatan(
+    "Tanda sel: ✓ sudah dibayar · ✓ kuning menunggu verifikasi · X belum dibayar · – belum ditagihkan.",
+  );
+  catatan(
+    "Angka pada kolom Total lunas dan Sisa tunggakan bisa langsung dijumlahkan di Excel. Arahkan kursor ke sel untuk melihat keterangannya.",
+  );
   if (laporan.cari) catatan(`Laporan ini disaring dengan pencarian “${laporan.cari}”.`);
-  if (laporan.saring) catatan(`Saringan peserta: ${laporan.saring === "aktif" ? "hanya yang aktif" : "semua nama"}.`);
-  if (laporan.penuh) catatan("Laporan memuat lebih dari 500 nama; yang diekspor 500 nama pertama saja.");
+  if (laporan.saring)
+    catatan(`Saringan peserta: ${laporan.saring === "aktif" ? "hanya yang aktif" : "semua nama"}.`);
+  if (laporan.penuh)
+    catatan("Laporan memuat lebih dari 500 nama; yang diekspor 500 nama pertama saja.");
 
   const isi = (await buku.xlsx.writeBuffer()) as unknown as ArrayBuffer;
   return new Blob([isi], {
@@ -319,7 +363,10 @@ export async function buatLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEkspor
 }
 
 /** Unduh laporan sebagai berkas Excel .xlsx. */
-export async function unduhLaporanExcel(laporan: JawabanLaporan, opsi: OpsiEksporLaporan): Promise<void> {
+export async function unduhLaporanExcel(
+  laporan: JawabanLaporan,
+  opsi: OpsiEksporLaporan,
+): Promise<void> {
   simpanBlob(await buatLaporanExcel(laporan, opsi), namaBerkas(laporan, opsi, "xlsx"));
 }
 
@@ -357,13 +404,16 @@ async function ambilLogo(url?: string): Promise<Logo | null> {
       });
 
     const gambar = await muat(false);
-    const rasio = gambar.naturalWidth && gambar.naturalHeight ? gambar.naturalWidth / gambar.naturalHeight : 1;
+    const rasio =
+      gambar.naturalWidth && gambar.naturalHeight ? gambar.naturalWidth / gambar.naturalHeight : 1;
 
     /* Logo diperkecil lebih dulu: gambar besar membuat berkas PDF ikut membengkak. */
     const bagi = (nama: HTMLImageElement) => {
       const sisi = 128;
-      const lebar = nama.naturalWidth >= nama.naturalHeight ? sisi : Math.max(1, Math.round(sisi * rasio));
-      const tinggi = nama.naturalWidth >= nama.naturalHeight ? Math.max(1, Math.round(sisi / rasio)) : sisi;
+      const lebar =
+        nama.naturalWidth >= nama.naturalHeight ? sisi : Math.max(1, Math.round(sisi * rasio));
+      const tinggi =
+        nama.naturalWidth >= nama.naturalHeight ? Math.max(1, Math.round(sisi / rasio)) : sisi;
       const kanvas = document.createElement("canvas");
       kanvas.width = lebar;
       kanvas.height = tinggi;
@@ -380,7 +430,8 @@ async function ambilLogo(url?: string): Promise<Logo | null> {
       dataUrl = bagi(gambar);
     } catch {
       /* Kanvas menolak gambar lintas situs tanpa izin: pakai berkas aslinya bila bisa. */
-      if (isi.type !== "image/png" && isi.type !== "image/jpeg") throw new Error("logo tidak bisa dikecilkan");
+      if (isi.type !== "image/png" && isi.type !== "image/jpeg")
+        throw new Error("logo tidak bisa dikecilkan");
       format = isi.type === "image/jpeg" ? "JPEG" : "PNG";
       dataUrl = await new Promise<string>((selesai, gagal) => {
         const pembaca = new FileReader();
@@ -464,7 +515,10 @@ function gambarNama(dok: import("jspdf").jsPDF, baris: BarisLaporan, kotak: Kota
 }
 
 /** Berkas PDF satu laporan: kop dengan logo, angka ringkas, tabel, lalu catatan di kaki. */
-export async function buatLaporanPdf(laporan: JawabanLaporan, opsi: OpsiEksporLaporan): Promise<Blob> {
+export async function buatLaporanPdf(
+  laporan: JawabanLaporan,
+  opsi: OpsiEksporLaporan,
+): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
@@ -487,7 +541,15 @@ export async function buatLaporanPdf(laporan: JawabanLaporan, opsi: OpsiEksporLa
   let tepiKananKop = lebarHalaman - tepi;
   if (logo) {
     const lebarLogo = sisiLogo * logo.rasio;
-    dok.addImage(logo.dataUrl, logo.format, lebarHalaman - tepi - lebarLogo, 24, lebarLogo, sisiLogo, "logoKop");
+    dok.addImage(
+      logo.dataUrl,
+      logo.format,
+      lebarHalaman - tepi - lebarLogo,
+      24,
+      lebarLogo,
+      sisiLogo,
+      "logoKop",
+    );
     tepiKananKop = lebarHalaman - tepi - lebarLogo - 10;
   }
 
@@ -704,7 +766,15 @@ export async function buatLaporanPdf(laporan: JawabanLaporan, opsi: OpsiEksporLa
       dok.text(badan, tepiKananLanjutan, y, { align: "right" });
 
       if (logo) {
-        dok.addImage(logo.dataUrl, logo.format, lebarHalaman - tepi - lebarLogoLanjutan, y - 13, lebarLogoLanjutan, 24, "logoKop");
+        dok.addImage(
+          logo.dataUrl,
+          logo.format,
+          lebarHalaman - tepi - lebarLogoLanjutan,
+          y - 13,
+          lebarLogoLanjutan,
+          24,
+          "logoKop",
+        );
       }
 
       dok.setDrawColor(WARNA.garis);
@@ -752,7 +822,12 @@ export async function buatLaporanPdf(laporan: JawabanLaporan, opsi: OpsiEksporLa
 
   let xLegenda = tepi;
   legenda.forEach((l) => {
-    gambarTanda(dok, l.status, { x: xLegenda, y: yLegenda - 9, width: UKURAN_CHIP.lebar, height: UKURAN_CHIP.tinggi });
+    gambarTanda(dok, l.status, {
+      x: xLegenda,
+      y: yLegenda - 9,
+      width: UKURAN_CHIP.lebar,
+      height: UKURAN_CHIP.tinggi,
+    });
     dok.setFont("helvetica", "normal");
     dok.setFontSize(7);
     dok.setTextColor(WARNA.tintaMuda);
@@ -768,14 +843,21 @@ export async function buatLaporanPdf(laporan: JawabanLaporan, opsi: OpsiEksporLa
     dok.setFontSize(7);
     dok.setTextColor(WARNA.abuAbu);
     dok.text(opsi.unit ?? badan, tepi, tinggiHalaman - 16);
-    dok.text(`Halaman ${halaman} dari ${jumlahHalaman}`, lebarHalaman / 2, tinggiHalaman - 16, { align: "center" });
-    dok.text(`Dicetak ${tanggalIndo()}`, lebarHalaman - tepi, tinggiHalaman - 16, { align: "right" });
+    dok.text(`Halaman ${halaman} dari ${jumlahHalaman}`, lebarHalaman / 2, tinggiHalaman - 16, {
+      align: "center",
+    });
+    dok.text(`Dicetak ${tanggalIndo()}`, lebarHalaman - tepi, tinggiHalaman - 16, {
+      align: "right",
+    });
   }
 
   return dok.output("blob");
 }
 
 /** Unduh laporan sebagai berkas PDF. */
-export async function unduhLaporanPdf(laporan: JawabanLaporan, opsi: OpsiEksporLaporan): Promise<void> {
+export async function unduhLaporanPdf(
+  laporan: JawabanLaporan,
+  opsi: OpsiEksporLaporan,
+): Promise<void> {
   simpanBlob(await buatLaporanPdf(laporan, opsi), namaBerkas(laporan, opsi, "pdf"));
 }
