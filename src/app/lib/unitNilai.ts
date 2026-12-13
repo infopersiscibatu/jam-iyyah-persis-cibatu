@@ -58,6 +58,31 @@ export type LingkupNilai = {
   prodi: { id: string; nama: string } | null;
 };
 
+/** Satu mahasiswa pada daftar menu Nilai kampus (program studi → semester → mahasiswa). */
+export type MahasiswaLingkup = {
+  id: string;
+  nama: string;
+  /** Kelas/semester mahasiswa apa adanya, mis. "1" atau "PAI 3A". */
+  kelas: string;
+  /** Semester yang terbaca dari kelasnya; null bila belum terbaca. */
+  semester: number | null;
+  /** Program studi mahasiswa; kosong bila belum diisi pada data mahasiswa. */
+  prodiId: string;
+  /** Berapa nilai yang sudah tersimpan (dan yang sudah terbit). */
+  jumlahNilai: number;
+  jumlahTerbit: number;
+};
+
+export type JawabanLingkupNilai = {
+  ok: boolean;
+  /** true bila jenjangnya kampus, sehingga alur prodi → semester dipakai. */
+  kampus: boolean;
+  /** Program studi pada jenjang unit ini. */
+  prodi: { id: string; nama: string }[];
+  /** Seluruh mahasiswa aktif di unit ini, sudah membawa semester & prodi masing-masing. */
+  siswa: MahasiswaLingkup[];
+};
+
 export type MuatanNilai = {
   ok: boolean;
   semesterBerjalan?: string;
@@ -94,6 +119,46 @@ export const ambilNilaiSiswa = (santriId: string, opsi?: { semua?: boolean }) =>
   mintaUnit<MuatanNilai>(
     `/api/unit/sekolah/nilai/${encodeURIComponent(santriId)}${opsi?.semua ? "?semua=1" : ""}`,
   );
+
+/**
+ * Daftar mahasiswa beserta semester & program studinya — bahan alur menu Nilai di
+ * kampus: program studi → semester → mahasiswa.
+ */
+export const daftarLingkupNilai = () =>
+  mintaUnit<JawabanLingkupNilai>("/api/unit/sekolah/nilai/lingkup");
+
+/** Satu baris tabel nilai: satu mata kuliah dengan angka & predikatnya. */
+export type BarisNilaiMasal = {
+  mapelId: string;
+  /** Nama mata kuliah, dipakai sebagai cadangan bila idnya tidak dikenal server. */
+  nama?: string;
+  nilai: string;
+  predikat?: string;
+};
+
+export type JawabanNilaiMasal = MuatanNilai & {
+  /** Berapa baris yang tersimpan. */
+  tersimpan?: number;
+  /** Baris yang dilewati beserta alasannya. */
+  dilewati?: { nama: string; alasan: string }[];
+};
+
+/**
+ * Simpan seluruh mata kuliah seorang mahasiswa sekaligus dari tabel menu Nilai.
+ * Satu permintaan untuk semua baris, supaya pengisian nilai tidak perlu satu per satu.
+ */
+export const simpanNilaiBanyak = (isian: {
+  santriId: string;
+  /** Tahun akademik / semester yang dipakai semua baris, mis. "Ganjil 1447 H". */
+  semester?: string;
+  baris: BarisNilaiMasal[];
+  /** Pertahankan seluruh mata kuliah pada jawaban (bukan hanya lingkup peserta). */
+  semua?: boolean;
+}) =>
+  mintaUnit<JawabanNilaiMasal>("/api/unit/sekolah/nilai/banyak", {
+    method: "POST",
+    body: JSON.stringify(isian),
+  });
 
 export const simpanNilaiUnit = (isian: {
   santriId: string;
@@ -153,7 +218,9 @@ export const tambahSetoranTahfidz = (isian: {
   });
 
 export const hapusSetoranTahfidz = (id: string) =>
-  mintaUnit<MuatanNilai>(`/api/unit/sekolah/tahfidz/${encodeURIComponent(id)}`, { method: "DELETE" });
+  mintaUnit<MuatanNilai>(`/api/unit/sekolah/tahfidz/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 
 /** Terbitkan target dan catatan setoran tahfidz, lalu beri tahu HP wali. */
 export const terbitkanTahfidzUnit = (santriId: string) =>
@@ -208,7 +275,10 @@ export const tambahMapelUnit = (isian: {
   jurusanId?: string;
   semester?: number;
 }) =>
-  mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel", { method: "POST", body: JSON.stringify(isian) });
+  mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel", {
+    method: "POST",
+    body: JSON.stringify(isian),
+  });
 
 /**
  * Tambah banyak mata pelajaran/mata kuliah sekaligus dari tabel pada satu program studi.
@@ -226,7 +296,14 @@ export const tambahMapelBanyak = (isian: {
 
 export const ubahMapelUnit = (
   id: string,
-  isian: { nama: string; kode?: string; kelompok?: string; aktif?: boolean; jurusanId?: string; semester?: number },
+  isian: {
+    nama: string;
+    kode?: string;
+    kelompok?: string;
+    aktif?: boolean;
+    jurusanId?: string;
+    semester?: number;
+  },
 ) =>
   mintaUnit<JawabanMapel>(`/api/unit/sekolah/mapel/${encodeURIComponent(id)}`, {
     method: "PUT",
@@ -234,4 +311,6 @@ export const ubahMapelUnit = (
   });
 
 export const hapusMapelUnit = (id: string) =>
-  mintaUnit<JawabanMapel>(`/api/unit/sekolah/mapel/${encodeURIComponent(id)}`, { method: "DELETE" });
+  mintaUnit<JawabanMapel>(`/api/unit/sekolah/mapel/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
