@@ -22,6 +22,7 @@ import HalamanWaliBayar from "./pages/WaliBayar";
 import HalamanAdmin from "./pages/Admin";
 import HalamanUnitSpmb from "./pages/UnitSpmb";
 import HalamanUnitSekolah from "./pages/UnitSekolah";
+import HalamanAbsensiKampus from "./pages/AbsensiKampus";
 import HalamanUnitTataUsaha from "./pages/UnitTataUsaha";
 import HalamanUnitZis from "./pages/UnitZis";
 import { jenjangDariUnit, unitSaatIni } from "./lib/jenjang";
@@ -51,6 +52,7 @@ type HalamanId =
   | "admin-zis"
   | "galeri"
   | "aplikasi"
+  | "absensi"
   | "kontak"
   | "berita-detail";
 
@@ -67,6 +69,8 @@ function hashHalaman(halaman: string, slug: string | null): string {
   if (halaman === "donasi-detail" && slug) return `#/info/${slug}`;
   if (halaman === "galeri" && slug) return `#/galeri/${slug}`;
   if (halaman === "aplikasi") return slug ? `#/aplikasi/${slug}` : "#/aplikasi";
+  /* Layar absensi wajah kampus: satu alamat tetap, tanpa parameter. */
+  if (halaman === "absensi") return "#/absensi/kampus";
   if (halaman === "beranda") {
     if (slug && slug.startsWith("pengumuman:")) return `#/beranda/pengumuman/${slug.slice("pengumuman:".length)}`;
     if (slug && slug.startsWith("agenda:")) return `#/beranda/agenda/${slug.slice("agenda:".length)}`;
@@ -112,6 +116,8 @@ function ruteDariAlamat(alamat: string): RuteApp {
   if (nama === "kajian" && bagian[1]) return { halaman: "kajian", slug: bagian[1] };
   /* Daftar aplikasi: #/aplikasi atau rincian satu aplikasi #/aplikasi/<id>. */
   if (nama === "aplikasi") return { halaman: "aplikasi", slug: bagian[1] ?? null };
+  /* Absensi wajah kampus: #/absensi/kampus (halaman publik tanpa PIN). */
+  if (nama === "absensi") return { halaman: "absensi", slug: bagian[1] ?? "kampus" };
   /* Beranda dengan sasaran tertentu: pengumuman atau agenda yang dibuka. */
   if (nama === "beranda" && (bagian[1] === "pengumuman" || bagian[1] === "agenda") && bagian[2]) {
     return { halaman: "beranda", slug: `${bagian[1]}:${bagian[2]}` };
@@ -245,7 +251,7 @@ export default function App() {
      Daftar menu bawah sendiri disusun dari panel admin. */
   const tabBawah = navTampil(beranda);
   /* Panel admin dan halaman unit tampil tanpa kepala, footer, dan menu bawah situs. */
-  const panel = tab === "admin" || tab.startsWith("admin-");
+  const panel = tab === "admin" || tab.startsWith("admin-") || tab === "absensi";
   const tabAktif: string | null =
     tab === "berita-detail"
       ? "berita"
@@ -357,6 +363,7 @@ export default function App() {
       {tab === "ppdb" ? <HalamanSpmb /> : null}
       {tab === "galeri" ? <HalamanGaleri sasaran={slug} /> : null}
       {tab === "aplikasi" ? <HalamanAplikasi sasaran={slug} /> : null}
+      {tab === "absensi" ? <HalamanAbsensiKampus onBeranda={() => pindah("beranda")} /> : null}
       {tab === "kontak" ? <HalamanKontak /> : null}
       {tab === "kajian" ? <HalamanKajian sasaran={slug} /> : null}
       {tab === "info" ? <HalamanDonasi onOpen={(s) => pindah("donasi-detail", s)} /> : null}
