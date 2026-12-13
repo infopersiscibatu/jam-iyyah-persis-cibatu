@@ -144,10 +144,9 @@ export default function KartuNilai({ data }: { data: DataWali }) {
             mode === "satu"
               ? labelSemester(semester)
               : `Seluruh ${istilah.tingkat.toLowerCase()} 1–8`,
-          unit: data.santri.sekolah,
-          logo: identitas.logo,
-          badan: identitas.namaLengkap,
-          wilayah: identitas.wilayahLengkap,
+          /* Kop berkas: nama dan logo sekolah/kampus ananda, bukan nama situs. */
+          unit: data.santri.sekolah || identitas.namaLengkap || "",
+          logo: data.santri.logo?.trim() || identitas.logo,
           judul: "Kartu Hasil Studi",
         },
         pilihan,
