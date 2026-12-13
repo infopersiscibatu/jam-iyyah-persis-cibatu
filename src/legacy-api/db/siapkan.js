@@ -121,7 +121,9 @@ ${isi}
  *  - `jurusan_id` : program studi pemilik mata kuliah (kosong untuk MKU / jenjang
  *                   tanpa program studi);
  *  - `jurusan_ids`: daftar program studi yang memakai sebuah MKU. Kosong berarti
- *                   seluruh program studi (perilaku data lama).
+ *                   seluruh program studi (perilaku data lama);
+ *  - `sks`        : bobot SKS mata kuliah, dipakai pada daftar mata kuliah dan tabel
+ *                   kartu hasil studi (kosong bila belum diisi).
  *
  * Semester dan program studi seorang mahasiswa dibaca dari kelas dan programnya pada
  * menu Kelas, lalu menu Nilai hanya memuat mata kuliah yang cocok dengan keduanya.
@@ -147,6 +149,8 @@ async function siapkanSkema(tanya) {
      * sebagai larik id prodi; kosong berarti semua prodi, seperti data sebelum pembaruan.
      */
     await tanya("alter table public.mata_pelajaran add column if not exists jurusan_ids jsonb");
+    /* Bobot SKS tiap mata kuliah, diisi lewat borang menu Mata Kuliah. */
+    await tanya("alter table public.mata_pelajaran add column if not exists sks smallint");
     /*
      * Logo tiap unit pendidikan (sekolah/madrasah/kampus), diunggah dari menu Sekolah pada
      * panel Admin Pusat. Logonya dipakai kepala panel Admin Sekolah, SPMB, dan Tata Usaha
