@@ -219,9 +219,9 @@ const SKRIP_PEMULIHAN = `(function () {
   function muatUlang() {
     try {
       var terakhir = Number(window.sessionStorage.getItem(kunci) || 0);
-      /* Jangan sampai berulang-ulang: paling sering sekali per 10 menit, sehingga
+      /* Jangan sampai berulang-ulang: paling sering sekali per dua menit, sehingga
          gangguan sesaat pulih sendiri tanpa membuat halaman memuat ulang terus. */
-      if (Date.now() - terakhir < 600000) return;
+      if (Date.now() - terakhir < 120000) return;
       window.sessionStorage.setItem(kunci, String(Date.now()));
     } catch (galat) { /* penyimpanan tidak tersedia */ }
     window.location.reload();
