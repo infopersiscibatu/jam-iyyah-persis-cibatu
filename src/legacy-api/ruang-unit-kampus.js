@@ -567,6 +567,106 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
     }
   });
 
+  /* --------------------------------- absensi --------------------------------- */
+  /* Rekap kehadiran dosen & staf dari layar absensi wajah (#/absensi/kampus). */
+
+  const TANGGAL_SAH = /^\d{4}-\d{2}-\d{2}$/;
+
+  const tanggalDiminta = (nilai, bawaan) => {
+    const teks = String(nilai ?? "").trim();
+    return TANGGAL_SAH.test(teks) ? teks : bawaan;
+  };
+
+  const rekapAbsensi = async (unitId, tanggal) => {
+    const hariIni = await satu("select (now() at time zone 'Asia/Jakarta')::date::text as tanggal");
+
+    const { rows } = await tanya(
+      `select a.id::text as id, a.orang_id, a.nama, a.jenis,
+              to_char(a.masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam,
+              a.skor
+         from absensi_kampus a
+        where a.unit_id = $1 and a.tanggal = $2::date
+        order by a.masuk`,
+      [unitId, tanggal],
+    );
+
+    const orang = await tanya(
+      `select 'dosen' as jenis, id, nama from unit_dosen where unit_id = $1
+       union all
+       select 'staf' as jenis, id, nama from unit_staf where unit_id = $1`,
+      [unitId],
+    );
+    /* Pencocokan memakai id orang (orang_id), bukan id baris absensi. */
+    const sudah = new Set(rows.map((r) => `${r.jenis}:${r.orang_id}`));
+    const belum = orang.rows
+      .filter((o) => !sudah.has(`${o.jenis}:${o.id}`))
+      .map((o) => ({ id: o.id, nama: o.nama ?? "", jenis: o.jenis }))
+      .sort((a, b) => a.jenis.localeCompare(b.jenis) || a.nama.localeCompare(b.nama));
+
+    const jumlah = (jenis) => orang.rows.filter((o) => o.jenis === jenis).length;
+    const hadirDosen = rows.filter((r) => r.jenis === "dosen").length;
+    const hadirStaf = rows.filter((r) => r.jenis === "staf").length;
+    const berwajah = await satu(
+      `select (select count(*)::int from unit_dosen where unit_id = $1 and wajah is not null)
+            + (select count(*)::int from unit_staf where unit_id = $1 and wajah is not null) as n`,
+      [unitId],
+    );
+
+    return {
+      ok: true,
+      tanggal,
+      hariIni: hariIni?.tanggal ?? null,
+      hadir: rows.map((r) => ({
+        id: String(r.id),
+        nama: r.nama ?? "",
+        jenis: r.jenis ?? "dosen",
+        jam: r.jam ?? "",
+        skor: r.skor === null || r.skor === undefined ? null : Number(r.skor),
+      })),
+      belum,
+      ringkas: {
+        dosen: jumlah("dosen"),
+        staf: jumlah("staf"),
+        hadirDosen,
+        hadirStaf,
+        berwajah: Number(berwajah?.n ?? 0),
+      },
+    };
+  };
+
+  app.get("/api/unit/kampus/absensi", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+      const hari = await satu("select (now() at time zone 'Asia/Jakarta')::date::text as tanggal");
+      const tanggal = tanggalDiminta(req.query?.tanggal, hari?.tanggal ?? "1970-01-01");
+      res.json(await rekapAbsensi(sesi.unit_id, tanggal));
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
+  /* Menghapus satu catatan kehadiran: dipakai bila wajah orang lain ikut tercatat. */
+  app.delete("/api/unit/kampus/absensi/:id", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+
+      const id = String(req.params.id ?? "").trim();
+      if (!/^\d{1,18}$/.test(id)) return res.status(400).json({ pesan: "Catatan absensi tidak dikenali." });
+
+      const hapus = await satu(
+        "delete from absensi_kampus where id = $1::bigint and unit_id = $2 returning nama",
+        [id, sesi.unit_id],
+      );
+      if (!hapus) return res.status(404).json({ pesan: "Catatan absensi tidak ditemukan di kampus ini." });
+
+      res.json({ ok: true, pesan: `Catatan kehadiran ${hapus.nama} dihapus.` });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
   app.delete("/api/unit/kampus/staf/:id", async (req, res) => {
     try {
       const sesi = sekolahWajib(req, res);
