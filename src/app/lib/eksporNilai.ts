@@ -36,12 +36,15 @@ export type OpsiEksporNilai = {
   tahunAkademik?: string;
   /** Keterangan satu baris di bawah judul, mis. "Semester 3". */
   keterangan?: string;
-  /** Nama unit pendidikan untuk kaki berkas. */
+  /**
+   * Nama sekolah/kampus pemilik berkas. Dipakai pada kop dan kaki berkas — bukan nama
+   * situs, supaya kopnya menyebut sekolah/kampusnya sendiri.
+   */
   unit?: string;
-  /** Kop berkas: logo, nama badan, dan wilayahnya. */
+  /** Logo kop: berkas PNG unit (latar transparan) atau logo lembaga bila belum ada. */
   logo?: string;
+  /** Cadangan bila `unit` kosong. */
   badan?: string;
-  wilayah?: string;
   judul?: string;
 };
 
@@ -190,7 +193,7 @@ export function susunKhs(muatan: MuatanNilai, pilihan?: number[] | null): Bagian
   });
 }
 
-type Logo = { dataUrl: string; format: "PNG" | "JPEG" };
+type Logo = { dataUrl: string; format: "PNG" | "JPEG"; rasio: number };
 
 /** Logo kop dibaca dari alamat di dalam situs lalu disisipkan sebagai data URL. */
 let logoTersimpan: Logo | null | undefined;
@@ -202,6 +205,7 @@ async function ambilLogo(alamat?: string): Promise<Logo | null> {
     const jawab = await fetch(alamat, { cache: "force-cache" });
     if (!jawab.ok) throw new Error("logo tidak bisa diambil");
     const isi = await jawab.blob();
+    /* Logo PNG dengan latar transparan dipakai apa adanya; jenis lain tetap diterima. */
     const format = isi.type === "image/jpeg" ? "JPEG" : "PNG";
     const dataUrl = await new Promise<string>((selesai, gagal) => {
       const pembaca = new FileReader();
@@ -209,7 +213,22 @@ async function ambilLogo(alamat?: string): Promise<Logo | null> {
       pembaca.onerror = () => gagal(new Error("logo gagal dibaca"));
       pembaca.readAsDataURL(isi);
     });
-    logoTersimpan = { dataUrl, format };
+    /* Lebar dan tinggi asli dicatat supaya logo tidak tergencet jadi kotak. */
+    const rasio = await new Promise<number>((selesai) => {
+      const gambar = new Image();
+      const catat = (nilai: number) => selesai(Math.min(6, Math.max(0.15, nilai)));
+      gambar.onload = () =>
+        catat(
+          gambar.naturalWidth && gambar.naturalHeight
+            ? gambar.naturalWidth / gambar.naturalHeight
+            : 1,
+        );
+      gambar.onerror = () => catat(1);
+      /* Gambar yang tidak kunjung termuat tidak boleh menahan pembuatan berkas. */
+      setTimeout(() => catat(1), 1500);
+      gambar.src = dataUrl;
+    });
+    logoTersimpan = { dataUrl, format, rasio };
     return logoTersimpan;
   } catch {
     logoTersimpan = null;
@@ -229,28 +248,33 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
   const lebarIsi = lebar - tepi * 2;
 
   const logo = await ambilLogo(opsi.logo);
-  const badan = opsi.badan?.trim() || "PC PERSIS Cibatu";
-  const wilayah = opsi.wilayah?.trim() ?? "";
+  /* Kop menyebut sekolah/kampusnya, bukan nama situs. */
+  const badan = opsi.unit?.trim() || opsi.badan?.trim() || "";
   const judul = opsi.judul?.trim() || "Kartu Hasil Studi";
 
   /* ------------------------------------ kop ------------------------------------ */
   let tepiKanan = lebar - tepi;
   if (logo) {
-    dok.addImage(logo.dataUrl, logo.format, lebar - tepi - 34, 26, 34, 34, "logokhs");
-    tepiKanan = lebar - tepi - 34 - 10;
+    /* Tinggi tetap 34 pt, lebarnya mengikuti bentuk asli logo (tidak gepeng). */
+    const tinggiLogo = 34;
+    const lebarLogo = Math.min(70, Math.max(12, tinggiLogo * logo.rasio));
+    dok.addImage(
+      logo.dataUrl,
+      logo.format,
+      lebar - tepi - lebarLogo,
+      26 + (tinggiLogo - tinggiLogo) / 2,
+      lebarLogo,
+      tinggiLogo,
+      "logokhs",
+    );
+    tepiKanan = lebar - tepi - lebarLogo - 10;
   }
 
-  const lebarKop = lebarIsi / 2 - (logo ? 44 : 0);
+  const lebarKop = lebarIsi / 2 - (logo ? 54 : 0);
   dok.setFont("helvetica", "bold");
   dok.setFontSize(11);
   dok.setTextColor(WARNA.persis);
   dok.text(dok.splitTextToSize(badan, lebarKop), tepiKanan, 40, { align: "right" });
-  if (wilayah) {
-    dok.setFont("helvetica", "normal");
-    dok.setFontSize(7);
-    dok.setTextColor(WARNA.abuAbu);
-    dok.text(dok.splitTextToSize(wilayah, lebarKop), tepiKanan, 50, { align: "right" });
-  }
 
   dok.setFont("helvetica", "bold");
   dok.setFontSize(15);
@@ -432,7 +456,7 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
     dok.setFont("helvetica", "normal");
     dok.setFontSize(7);
     dok.setTextColor(WARNA.abuAbu);
-    dok.text(opsi.unit ?? badan, tepi, tinggi - 18);
+    dok.text(badan, tepi, tinggi - 18);
     dok.text(`Halaman ${halaman} dari ${jumlahHalaman}`, lebar / 2, tinggi - 18, {
       align: "center",
     });

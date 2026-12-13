@@ -36,6 +36,8 @@ export type SantriWali = {
   waliNama: string;
   waliTelepon: string;
   sekolah: string;
+  /** Logo sekolah/kampus (PNG) dari menu Sekolah; kosong bila belum diunggah. */
+  logo: string;
   jenjang: string;
 };
 

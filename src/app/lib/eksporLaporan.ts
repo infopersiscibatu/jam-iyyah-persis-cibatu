@@ -16,16 +16,17 @@ import type { BarisLaporan, JawabanLaporan, StatusSelLaporan } from "./unitTataU
 export type OpsiEksporLaporan = {
   /** Judul laporan, biasanya nama kategori tagihan. */
   judul: string;
-  /** Nama unit pendidikan yang dipakai di kepala berkas. */
+  /**
+   * Nama sekolah/kampus pemilik laporan. Dipakai pada kop berkas — bukan nama situs,
+   * supaya kopnya menyebut sekolah/kampusnya sendiri.
+   */
   unit?: string;
   /** Keterangan tambahan bila perlu. */
   keterangan?: string;
-  /** Alamat gambar logo untuk kop berkas PDF, mis. "/logo-persis.png". */
+  /** Logo kop: berkas PNG unit (latar transparan) atau logo lembaga bila belum ada. */
   logo?: string;
-  /** Tulisan di kop, di sebelah kiri logo. */
+  /** Cadangan bila `unit` kosong. */
   badan?: string;
-  /** Baris kecil di bawah nama badan, mis. "Cibatu · Garut · Jawa Barat". */
-  wilayah?: string;
 };
 
 /* Warna disamakan dengan token tema panel di src/app/index.css. */
@@ -533,8 +534,8 @@ export async function buatLaporanPdf(
   const tinggiKaki = 48;
 
   const logo = await ambilLogo(opsi.logo);
-  const badan = opsi.badan?.trim() || "PC PERSIS Cibatu";
-  const wilayah = opsi.wilayah?.trim() ?? "";
+  /* Kop menyebut sekolah/kampusnya, bukan nama situs. */
+  const badan = opsi.unit?.trim() || opsi.badan?.trim() || "";
 
   /* ---------------------------------- kop ---------------------------------- */
   const sisiLogo = 40;
@@ -554,17 +555,12 @@ export async function buatLaporanPdf(
   }
 
   const dasarBadan = logo ? 41 : 33;
+  const lebarBadan = Math.max(120, lebarHalaman / 2 - (logo ? sisiLogo * logo.rasio + 10 : 0));
   dok.setFont("helvetica", "bold");
   dok.setFontSize(11.5);
   dok.setTextColor(WARNA.persis);
-  dok.text(badan, tepiKananKop, dasarBadan, { align: "right" });
-
-  if (wilayah) {
-    dok.setFont("helvetica", "normal");
-    dok.setFontSize(7);
-    dok.setTextColor(WARNA.abuAbu);
-    dok.text(wilayah, tepiKananKop, dasarBadan + 10, { align: "right" });
-  }
+  /* Nama sekolah/madrasah/kampus biasanya panjang, jadi dibungkus dua baris bila perlu. */
+  dok.text(dok.splitTextToSize(badan, lebarBadan), tepiKananKop, dasarBadan, { align: "right" });
 
   dok.setFont("helvetica", "bold");
   dok.setFontSize(14);
@@ -574,7 +570,8 @@ export async function buatLaporanPdf(
   dok.setFont("helvetica", "normal");
   dok.setFontSize(8.5);
   dok.setTextColor(WARNA.tintaMuda);
-  dok.text(barisKeterangan(laporan, opsi), tepi, 50);
+  /* Nama sekolah sudah tampil besar di kanan kop, jadi tidak diulang di baris ini. */
+  dok.text(barisKeterangan(laporan, { ...opsi, unit: undefined }), tepi, 50);
 
   dok.setFontSize(7.5);
   dok.setTextColor(WARNA.abuAbu);
@@ -842,7 +839,7 @@ export async function buatLaporanPdf(
     dok.setFont("helvetica", "normal");
     dok.setFontSize(7);
     dok.setTextColor(WARNA.abuAbu);
-    dok.text(opsi.unit ?? badan, tepi, tinggiHalaman - 16);
+    dok.text(badan, tepi, tinggiHalaman - 16);
     dok.text(`Halaman ${halaman} dari ${jumlahHalaman}`, lebarHalaman / 2, tinggiHalaman - 16, {
       align: "center",
     });
