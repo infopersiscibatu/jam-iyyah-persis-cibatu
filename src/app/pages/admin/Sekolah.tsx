@@ -67,6 +67,8 @@ type Borang = {
   guru: string;
   staf: string;
   gambar: string;
+  /** Logo unit yang tampil di panel admin unit & kop berkas ekspornya. */
+  logo: string;
   punyaJurusan: boolean;
   jurusan: string[];
   fasilitas: string[];
@@ -91,6 +93,7 @@ function borangKosong(jenjangSlug: string): Borang {
     rombel: "",
     guru: "",
     gambar: "",
+    logo: "",
     staf: "",
     punyaJurusan: false,
     jurusan: [],
@@ -118,6 +121,7 @@ function borangDari(u: UnitTampil): Borang {
     rombel: u.rombel ? String(u.rombel) : "",
     guru: u.guru ? String(u.guru) : "",
     gambar: u.gambarKhusus,
+    logo: u.logo,
     staf: u.staf ? String(u.staf) : "",
     punyaJurusan: u.jurusan.length > 0,
     jurusan: u.jurusan,
@@ -182,6 +186,21 @@ export function NamaSekolah() {
     }, `Foto ${kosa.unit} tersimpan dan langsung dipakai.`);
   };
 
+  const logoRef = useRef<HTMLInputElement>(null);
+
+  const pilihLogo = async (berkas: File | undefined) => {
+    if (!berkas) return;
+    if (berkas.size > 10 * 1024 * 1024) {
+      setPesan({ tipe: "galat", teks: "Berkas terlalu besar. Batas maksimal 10 MB." });
+      return;
+    }
+    await jalankan(async () => {
+      const hasil = await unggahBerkas(berkas, "sekolah");
+      setBorang((b) => (b ? { ...b, logo: hasil.url } : b));
+      if (borang?.id) await ubahSekolah(borang.id, { logo_url: hasil.url });
+    }, `Logo ${kosa.unit} tersimpan dan langsung dipakai.`);
+  };
+
   const buka = (u: UnitTampil) => {
     setPesan(null);
     setBorang(borangDari(u));
@@ -218,6 +237,7 @@ export function NamaSekolah() {
       pimpinan: borang.pimpinan,
       rombel: borang.rombel,
       gambar_url: borang.gambar,
+      logo_url: borang.logo,
       guru: borang.guru,
       staf: borang.staf,
       jurusan: borang.punyaJurusan ? borang.jurusan : [],
@@ -255,7 +275,9 @@ export function NamaSekolah() {
             : b,
         );
       },
-      idLama || borang.id ? `Data ${kosa.unit} tersimpan.` : `Unit ${kosa.statUnit} baru tersimpan.`,
+      idLama || borang.id
+        ? `Data ${kosa.unit} tersimpan.`
+        : `Unit ${kosa.statUnit} baru tersimpan.`,
     );
   };
 
@@ -304,14 +326,27 @@ export function NamaSekolah() {
                 className="rounded-2xl border border-black/[0.08] bg-white p-3"
               >
                 <div className="flex items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mint-100 text-[11px] font-extrabold text-persis-800">
-                    {j?.short ?? "—"}
-                  </span>
+                  {u.logo ? (
+                    <img
+                      src={u.logo}
+                      alt={`Logo ${u.nama}`}
+                      data-testid={`sekolah-logo-${u.id}`}
+                      className="h-10 w-10 shrink-0 rounded-xl border border-black/[0.06] bg-white object-contain p-0.5"
+                      draggable={false}
+                    />
+                  ) : (
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mint-100 text-[11px] font-extrabold text-persis-800">
+                      {j?.short ?? "—"}
+                    </span>
+                  )}
                   <div className="min-w-0 flex-1">
-                    <p className="font-header text-[12.5px] leading-snug font-extrabold text-ink-900">{u.nama}</p>
+                    <p className="font-header text-[12.5px] leading-snug font-extrabold text-ink-900">
+                      {u.nama}
+                    </p>
                     <p className="mt-0.5 text-[10.5px] leading-snug text-ink-600">
-                      {j?.nama ?? u.jenjangSlug} · {istilahDariJenjang({ slug: u.jenjangSlug }).kode}{" "}
-                      {u.npsn || "—"} · {u.siswa.toLocaleString("id-ID")}{" "}
+                      {j?.nama ?? u.jenjangSlug} ·{" "}
+                      {istilahDariJenjang({ slug: u.jenjangSlug }).kode} {u.npsn || "—"} ·{" "}
+                      {u.siswa.toLocaleString("id-ID")}{" "}
                       {j?.satuan ?? istilahDariJenjang({ slug: u.jenjangSlug }).sebutanKecil}
                     </p>
                     <p className="mt-1.5 flex flex-wrap gap-1.5">
@@ -360,9 +395,9 @@ export function NamaSekolah() {
         </div>
 
         <p className="mt-4 text-justify text-[10.5px] leading-relaxed text-ink-400">
-          Jenjang sekolah diambil dari menu Jenjang Pendidikan, dan pilihan program jurusan diambil dari menu Program
-          Jurusan pada jenjang yang sama. Data yang diisi di sini langsung dipakai halaman Jenjang dan halaman detail
-          sekolah di situs.
+          Jenjang sekolah diambil dari menu Jenjang Pendidikan, dan pilihan program jurusan diambil
+          dari menu Program Jurusan pada jenjang yang sama. Data yang diisi di sini langsung dipakai
+          halaman Jenjang dan halaman detail sekolah di situs.
         </p>
       </div>
     );
@@ -395,7 +430,9 @@ export function NamaSekolah() {
 
       <div className="mt-4 space-y-3.5">
         <section className="space-y-3 rounded-2xl border border-black/[0.08] bg-white p-4">
-          <h2 className="font-header text-[13px] font-bold text-ink-900">Identitas {kosa.statUnit}</h2>
+          <h2 className="font-header text-[13px] font-bold text-ink-900">
+            Identitas {kosa.statUnit}
+          </h2>
           <Kolom
             testid="sekolah-nama"
             label={`Nama ${kosa.unit}`}
@@ -454,6 +491,80 @@ export function NamaSekolah() {
         </section>
 
         <section className="space-y-3 rounded-2xl border border-black/[0.08] bg-white p-4">
+          <h2 className="font-header text-[13px] font-bold text-ink-900">Logo {kosa.statUnit}</h2>
+          <div className="flex items-center gap-3">
+            {borang.logo ? (
+              <img
+                src={borang.logo}
+                alt={`Logo ${borang.nama || kosa.unit}`}
+                data-testid="sekolah-logo-pratinjau"
+                className="h-16 w-16 shrink-0 rounded-xl border border-black/[0.08] bg-white object-contain p-1"
+                draggable={false}
+              />
+            ) : (
+              <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl border border-dashed border-black/[0.15] bg-cream-100 text-[9.5px] text-ink-400">
+                Belum ada
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-[10.5px] leading-relaxed text-ink-600">
+                {borang.logo
+                  ? `Logo ${kosa.unit} ini dipakai panel Admin ${kosa.statUnit}, SPMB, dan Tata Usaha.`
+                  : "Unggah logo unit. Bila belum diunggah, panel dan berkas ekspor memakai logo lembaga."}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="pilih-logo-sekolah"
+                  disabled={sibuk}
+                  onClick={() => logoRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-full bg-persis-900 px-3 py-1.5 text-[11px] font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
+                >
+                  <Icon name="image" className="h-[14px] w-[14px]" />
+                  {borang.logo ? "Ganti logo" : "Unggah logo"}
+                </button>
+                {borang.logo ? (
+                  <button
+                    type="button"
+                    data-testid="hapus-logo-sekolah"
+                    disabled={sibuk}
+                    onClick={() => {
+                      ubah({ logo: "" });
+                      if (borang.id)
+                        void jalankan(
+                          () => ubahSekolah(borang.id!, { logo_url: "" }),
+                          "Logo dihapus.",
+                        );
+                      else setPesan(null);
+                    }}
+                    className="rounded-full border border-black/[0.12] px-3 py-1.5 text-[11px] font-semibold text-ink-600 transition active:scale-[0.98] disabled:opacity-50"
+                  >
+                    Hapus
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+          <input
+            ref={logoRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            data-testid="berkas-logo-sekolah"
+            onChange={(e) => {
+              const berkas = e.target.files?.[0];
+              if (berkas) void pilihLogo(berkas);
+              e.target.value = "";
+            }}
+          />
+          <p className="text-justify text-[10px] leading-relaxed text-ink-400">
+            Gambar persegi atau logo transparan (PNG) paling nyaman. Ukuran paling besar 10 MB. Logo
+            ini tampil di kepala panel Admin {kosa.statUnit}, SPMB, dan Tata Usaha unit ini, serta
+            di kop setiap berkas PDF/Excel yang mereka ekspor.
+          </p>
+        </section>
+
+        <section className="space-y-3 rounded-2xl border border-black/[0.08] bg-white p-4">
           <h2 className="font-header text-[13px] font-bold text-ink-900">Foto {kosa.statUnit}</h2>
           <div className="overflow-hidden rounded-2xl border border-black/[0.08]">
             {fotoTampil ? (
@@ -469,7 +580,9 @@ export function NamaSekolah() {
             )}
           </div>
           <p className="text-[10px] break-all text-ink-400">
-            {borang.gambar ? "Foto yang diunggah dari panel admin." : "Masih memakai foto bawaan jenjang ini."}
+            {borang.gambar
+              ? "Foto yang diunggah dari panel admin."
+              : "Masih memakai foto bawaan jenjang ini."}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -508,8 +621,8 @@ export function NamaSekolah() {
             }}
           />
           <p className="text-justify text-[10px] leading-relaxed text-ink-400">
-            Foto mendatar (lebar) paling nyaman. Ukuran paling besar 25 MB. Foto ini tampil sebagai gambar utama halaman
-            detail sekolah.
+            Foto mendatar (lebar) paling nyaman. Ukuran paling besar 25 MB. Foto ini tampil sebagai
+            gambar utama halaman detail sekolah.
           </p>
         </section>
 
@@ -543,9 +656,12 @@ export function NamaSekolah() {
               </span>
             </p>
             <p className="mt-1.5 text-justify text-[10px] leading-relaxed text-ink-600">
-              Terhitung otomatis dari data siswa/mahasiswa: angkanya bertambah saat ada yang mendaftar dan berkurang
-              saat siswa/mahasiswa lulus menjadi alumni. Karena itu tidak bisa diisi manual.
-              {alumni > 0 ? ` Tercatat ${alumni.toLocaleString("id-ID")} alumni dari ${kosa.unit} ini.` : ""}
+              Terhitung otomatis dari data siswa/mahasiswa: angkanya bertambah saat ada yang
+              mendaftar dan berkurang saat siswa/mahasiswa lulus menjadi alumni. Karena itu tidak
+              bisa diisi manual.
+              {alumni > 0
+                ? ` Tercatat ${alumni.toLocaleString("id-ID")} alumni dari ${kosa.unit} ini.`
+                : ""}
             </p>
           </div>
           <Angka
@@ -602,7 +718,9 @@ export function NamaSekolah() {
         </section>
 
         <section className="space-y-3.5 rounded-2xl border border-black/[0.08] bg-white p-4">
-          <h2 className="font-header text-[13px] font-bold text-ink-900">Fasilitas & ekstrakurikuler</h2>
+          <h2 className="font-header text-[13px] font-bold text-ink-900">
+            Fasilitas & ekstrakurikuler
+          </h2>
           <DaftarTeks
             testid="sekolah-fasilitas"
             label="Fasilitas"
@@ -617,7 +735,9 @@ export function NamaSekolah() {
             label={kosa.kegiatan}
             nilai={borang.ekstra}
             onUbah={(v) => ubah({ ekstra: v })}
-            placeholder={kosa.kegiatan === "Unit Kegiatan Mahasiswa" ? "Halaqah tahfizh mahasiswa" : "Pramuka"}
+            placeholder={
+              kosa.kegiatan === "Unit Kegiatan Mahasiswa" ? "Halaqah tahfizh mahasiswa" : "Pramuka"
+            }
             labelTambah="Tambah ekstrakurikuler"
           />
         </section>
@@ -677,7 +797,12 @@ export function NamaSekolah() {
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-          <TombolSimpan penuh={false} testid="simpan-sekolah-bawah" sibuk={sibuk} onClick={() => void simpan()} />
+          <TombolSimpan
+            penuh={false}
+            testid="simpan-sekolah-bawah"
+            sibuk={sibuk}
+            onClick={() => void simpan()}
+          />
           {borang.id ? (
             <button
               type="button"
@@ -780,7 +905,10 @@ export function ProgramJurusan() {
           sing: b.sing.trim(),
           intro: b.intro,
           ukt: b.ukt,
-          fokus: b.fokus.filter((t) => t.trim() !== "").length > 0 ? b.fokus.filter((t) => t.trim() !== "") : [""],
+          fokus:
+            b.fokus.filter((t) => t.trim() !== "").length > 0
+              ? b.fokus.filter((t) => t.trim() !== "")
+              : [""],
         });
       }
       setBaru((s) => ({ ...s, [jenjangSlug]: kosongJurusan }));
@@ -831,7 +959,9 @@ export function ProgramJurusan() {
                 <div className="min-w-0">
                   <h2 className="font-header text-[12.5px] font-bold text-ink-900">{j.nama}</h2>
                   <p className="text-[10px] text-ink-600">
-                    {daftar.length > 0 ? `${daftar.length} program jurusan` : "Belum ada program jurusan"}
+                    {daftar.length > 0
+                      ? `${daftar.length} program jurusan`
+                      : "Belum ada program jurusan"}
                   </p>
                 </div>
               </div>
@@ -846,7 +976,11 @@ export function ProgramJurusan() {
                     fokus: p.fokus.length > 0 ? p.fokus : [""],
                   };
                   return (
-                    <div key={p.id} data-testid={`jurusan-baris-${p.slug}`} className="rounded-xl bg-cream-50/70 p-3">
+                    <div
+                      key={p.id}
+                      data-testid={`jurusan-baris-${p.slug}`}
+                      className="rounded-xl bg-cream-50/70 p-3"
+                    >
                       <div className="grid grid-cols-[92px_1fr] gap-2.5">
                         <Kolom
                           testid={`jurusan-singkatan-${p.slug}`}
@@ -960,8 +1094,9 @@ export function ProgramJurusan() {
       </div>
 
       <p className="mt-4 pb-2 text-justify text-[10.5px] leading-relaxed text-ink-400">
-        Program jurusan yang masih dipilih oleh sebuah sekolah tidak bisa dihapus — pesannya akan muncul beserta jumlah
-        sekolah yang memakainya. Singkatan dipakai sebagai lencana pada kartu jurusan di halaman sekolah.
+        Program jurusan yang masih dipilih oleh sebuah sekolah tidak bisa dihapus — pesannya akan
+        muncul beserta jumlah sekolah yang memakainya. Singkatan dipakai sebagai lencana pada kartu
+        jurusan di halaman sekolah.
       </p>
     </div>
   );
