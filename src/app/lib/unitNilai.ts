@@ -145,10 +145,29 @@ export type JawabanMapel = {
   pesan?: string;
 };
 
+/** Jawaban tambah sekaligus lewat tabel: berapa tersimpan dan mana yang dilewati. */
+export type JawabanMapelBanyak = JawabanMapel & {
+  ditambah?: number;
+  dilewati?: { nama: string; alasan: string }[];
+};
+
 export const daftarMapelUnit = () => mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel");
 
 export const tambahMapelUnit = (isian: { nama: string; kode?: string; kelompok?: string; jurusanId?: string }) =>
   mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel", { method: "POST", body: JSON.stringify(isian) });
+
+/**
+ * Tambah banyak mata pelajaran/mata kuliah sekaligus dari tabel pada satu program studi.
+ * Baris yang namanya sudah terdaftar dilewati, bukan menggagalkan seluruh isian.
+ */
+export const tambahMapelBanyak = (isian: {
+  jurusanId?: string;
+  baris: { nama: string; kode?: string; kelompok?: string }[];
+}) =>
+  mintaUnit<JawabanMapelBanyak>("/api/unit/sekolah/mapel/banyak", {
+    method: "POST",
+    body: JSON.stringify(isian),
+  });
 
 export const ubahMapelUnit = (
   id: string,
