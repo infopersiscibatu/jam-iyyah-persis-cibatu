@@ -1334,6 +1334,91 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     }
   });
 
+  /**
+   * Tambah banyak mata pelajaran/mata kuliah sekaligus dari tabel pada menu Mata
+   * Pelajaran/Mata Kuliah.
+   *
+   * Seluruh baris disimpan pada satu program studi yang dipilih lebih dahulu (pada
+   * jenjang yang punya program studi). Baris kosong dilewati; nama yang sudah
+   * terdaftar — di basis data maupun ganda di dalam tabel — dilaporkan sebagai
+   * "dilewati" dan tidak menggagalkan baris lainnya, supaya satu nama kembar tidak
+   * membatalkan seluruh isian.
+   */
+  app.post("/api/unit/sekolah/mapel/banyak", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+      const jenjang = await jenjangUnit(sesi.unit_id);
+
+      const program = await programDipilih(jenjang, req.body?.jurusanId);
+      if (program.pesan) return res.status(400).json({ pesan: program.pesan, jurusan: program.program });
+      const namaProgram = program.program.find((p) => p.id === program.id)?.nama ?? null;
+
+      /* Penyebutan mengikuti jenjangnya: mata kuliah pada perguruan tinggi. */
+      const jenjangRow = await satu("select slug, nama from jenjang where id = $1", [jenjang]).catch(() => null);
+      const kampus =
+        String(jenjangRow?.slug ?? "").toLowerCase() === "pt" ||
+        /tinggi|kampus/i.test(String(jenjangRow?.nama ?? ""));
+      const sebutan = kampus ? "Mata kuliah" : "Mata pelajaran";
+
+      const baris = Array.isArray(req.body?.baris) ? req.body.baris.slice(0, 100) : [];
+      const { rows: adaRows } = await tanya(
+        "select lower(nama) as nama from mata_pelajaran where jenjang_id = $1",
+        [jenjang],
+      );
+      const sudahAda = new Set(adaRows.map((r) => String(r.nama ?? "").trim()));
+
+      const ditambah = [];
+      const dilewati = [];
+      for (const b of baris) {
+        const nama = rapikan(b?.nama, 80);
+        if (!nama) continue;
+        const kunci = nama.toLowerCase();
+        if (sudahAda.has(kunci)) {
+          dilewati.push({ nama, alasan: "sudah terdaftar" });
+          continue;
+        }
+        const id = `mp-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}${ditambah.length}`;
+        await tanya(
+          `insert into mata_pelajaran (id, nama, kode, jenjang_id, jurusan_id, kelompok, aktif)
+           values ($1, $2, $3, $4, $5, $6, true)`,
+          [id, nama, rapikan(b?.kode, 20), jenjang, program.id, rapikan(b?.kelompok, 40)],
+        );
+        sudahAda.add(kunci);
+        ditambah.push(nama);
+      }
+
+      if (ditambah.length === 0 && dilewati.length === 0) {
+        return res.status(400).json({
+          pesan: `Belum ada baris yang diisi. Isi nama ${kampus ? "mata kuliah" : "mata pelajaran"} lebih dahulu.`,
+          jurusan: program.program,
+        });
+      }
+
+      const bagian = [];
+      if (ditambah.length > 0) {
+        bagian.push(`${ditambah.length} ${kampus ? "mata kuliah" : "mata pelajaran"} ditambahkan`);
+      }
+      if (dilewati.length > 0) {
+        const namaLewat = dilewati.slice(0, 3).map((d) => d.nama).join(", ");
+        bagian.push(
+          `${dilewati.length} dilewati karena sudah terdaftar (${namaLewat}${dilewati.length > 3 ? ", dll." : ""})`,
+        );
+      }
+
+      res.json({
+        ok: true,
+        ditambah: ditambah.length,
+        dilewati,
+        mapel: await daftarMapel(sesi.unit_id, jenjang),
+        jurusan: program.program,
+        pesan: `${bagian.join("; ")}${namaProgram ? ` pada program ${namaProgram}` : ""}.`,
+      });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
   app.put("/api/unit/sekolah/mapel/:id", async (req, res) => {
     try {
       const sesi = sekolahWajib(req, res);
