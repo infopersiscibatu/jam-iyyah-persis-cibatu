@@ -110,7 +110,10 @@ export default function HalamanUnitSekolah({
 
   if (memeriksa && !sesi) {
     return (
-      <main data-testid="sekolah-memeriksa" className="grid min-h-dvh place-items-center bg-persis-900 text-white">
+      <main
+        data-testid="sekolah-memeriksa"
+        className="grid min-h-dvh place-items-center bg-persis-900 text-white"
+      >
         <p className="text-[12px] font-semibold text-white/80">Memeriksa sesi…</p>
       </main>
     );
@@ -141,7 +144,7 @@ export default function HalamanUnitSekolah({
         {menu === "mapel" ? <MataPelajaran onBukaMenu={pilihMenu} /> : null}
         {menu === "alumni" ? <TabelAlumni /> : null}
         {menu === "jurusan" ? <Jurusan onBukaMenu={pilihMenu} /> : null}
-        {menu === "dosen" ? <Dosen onBukaMenu={pilihMenu} /> : null}
+        {menu === "dosen" ? <Dosen /> : null}
         {menu === "staf" ? <Staf /> : null}
       </div>
     </main>
