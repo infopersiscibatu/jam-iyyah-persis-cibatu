@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icons";
 import { ambilAbsensiKampus, catatAbsensi, type AbsensiHariIni, type RingkasanAbsensi } from "../lib/absensiKampus";
+import { labelPeran, sebutanPeran } from "../lib/absensiPeran";
 import { bacaSidik, bukaKamera, muatWajah, pesanKamera, tutupKamera } from "../lib/wajah";
 
 /**
@@ -82,10 +83,13 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
       if (jawab.hariIni) setRingkas((r) => (r ? { ...r, hariIni: jawab.hariIni as AbsensiHariIni[] } : r));
 
       if (jawab.cocok && !jawab.sudah) {
+        /* Bila namanya ada di daftar dosen sekaligus staf, keduanya tercatat sekali absen. */
+        const peran = sebutanPeran(jawab.jenisTercatat) || labelPeran(jawab.jenis ?? "dosen");
+        const ganda = (jawab.jenisTercatat?.length ?? 0) > 1;
         setHasil({
           tipe: "sukses",
           judul: `${jawab.nama} — tercatat hadir`,
-          isi: `Pukul ${jawab.jam} WIB · ${jawab.jenis === "staf" ? "Staf" : "Dosen"}. Terima kasih.`,
+          isi: `Pukul ${jawab.jam} WIB · ${peran}.${ganda ? " Kehadirannya mengisi kolom dosen dan staf sekaligus." : " Terima kasih."}`,
         });
         jedaRef.current = Date.now() + 7000;
         void muatRingkas();
@@ -119,6 +123,10 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
 
   const berwajah = ringkas?.terdaftar.berwajah ?? 0;
   const hadir = ringkas?.hariIni ?? [];
+  /* Ada nama yang muncul lebih dari sekali hari ini: orang yang terdaftar sebagai
+     dosen sekaligus staf. Kehadirannya memang dicatat pada kedua baris itu. */
+  const namaHadir = hadir.map((h) => h.nama.trim().toLowerCase());
+  const adaGanda = namaHadir.some((n, i) => namaHadir.indexOf(n) !== i);
 
   return (
     <main data-testid="absensi-kampus" className="min-h-dvh bg-cream-50 pb-10">
@@ -268,7 +276,7 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
                 <li key={h.id} data-testid={`absensi-baris-${h.id}`} className="flex items-center justify-between gap-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate text-[11.5px] font-semibold text-ink-900">{h.nama}</span>
-                    <span className="text-[9.5px] text-ink-600 capitalize">{h.jenis === "staf" ? "Staf" : "Dosen"}</span>
+                    <span className="text-[9.5px] text-ink-600 capitalize">{labelPeran(h.jenis)}</span>
                   </span>
                   <span className="shrink-0 rounded-full bg-persis-50 px-2 py-0.5 text-[10px] font-bold text-persis-900">
                     {h.jam} WIB
@@ -277,6 +285,16 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
               ))}
             </ul>
           )}
+
+          {adaGanda ? (
+            <p
+              data-testid="absensi-catatan-ganda"
+              className="mt-2 rounded-lg bg-mint-100/70 px-2.5 py-2 text-justify text-[9.5px] leading-relaxed text-persis-900"
+            >
+              Nama yang muncul dua kali terdaftar sebagai dosen sekaligus staf. Sekali absen mengisi kedua barisnya,
+              jadi kolom dosen dan staf pada rekap sama-sama terisi.
+            </p>
+          ) : null}
 
           <p className="mt-3 border-t border-black/[0.06] pt-2 text-[9.5px] leading-relaxed text-ink-500">
             {ringkas?.terdaftar.dosen ?? 0} dosen dan {ringkas?.terdaftar.staf ?? 0} staf terdaftar di kampus ini;
