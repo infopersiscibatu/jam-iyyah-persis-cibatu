@@ -10,7 +10,14 @@
 /** Mode kehadiran: "offline" = hadir di kampus (ceklis), "online" = hadir daring. */
 export type ModeAbsensi = "offline" | "online";
 
-export type OrangPilihan = { id: string; nama: string };
+export type OrangPilihan = {
+  id: string;
+  nama: string;
+  /** Id baris staf untuk orang yang sama — diisi bila namanya juga ada di daftar staf. */
+  kembarStaf?: string | null;
+  /** Id baris dosen untuk orang yang sama — diisi bila namanya juga ada di daftar dosen. */
+  kembarDosen?: string | null;
+};
 
 export type AbsensiHariIni = {
   id: string;
