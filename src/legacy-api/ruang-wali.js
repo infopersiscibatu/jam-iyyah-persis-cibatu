@@ -48,6 +48,7 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
               s.jenjang_id,
               (select m.url from media m where m.id = s.foto_media_id) as foto_url,
               u.nama as unit_nama, u.logo_url as unit_logo,
+              u.alamat as unit_alamat, u.kontak as unit_kontak, u.email as unit_email,
               coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
               coalesce(j.singkatan, j.nama, '') as jenjang,
               j.slug as jenjang_slug, j.nama as jenjang_nama,
@@ -92,6 +93,10 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
     sekolah: w.unit_nama ?? "",
     /* Logo sekolah/kampus untuk kop kartu hasil studi di portal wali. */
     logo: w.unit_logo ?? "",
+    /* Alamat & kontak sekolah/kampus, dicetak pada kop kartu hasil studi. */
+    unitAlamat: w.unit_alamat ?? "",
+    unitKontak: w.unit_kontak ?? "",
+    unitEmail: w.unit_email ?? "",
     jenjang: w.jenjang ?? "",
     asalSekolah: w.asal_sekolah ?? "",
     alamat: w.alamat ?? "",
@@ -117,6 +122,7 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
                 s.jenjang_id,
                 (select m.url from media m where m.id = s.foto_media_id) as foto_url,
                 u.nama as unit_nama, u.logo_url as unit_logo,
+              u.alamat as unit_alamat, u.kontak as unit_kontak, u.email as unit_email,
               coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
                 coalesce(j.singkatan, j.nama, '') as jenjang,
                 j.slug as jenjang_slug, j.nama as jenjang_nama,

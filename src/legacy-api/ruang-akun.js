@@ -455,7 +455,8 @@ function pasangRuteLoginUnit(app, { tanya }) {
       if (!benarPin(pin)) return res.status(400).json({ pesan: "PIN harus berupa 4 sampai 8 angka." });
 
       const sekolah = await satu(
-        `select u.id, u.nama, u.logo_url, j.singkatan, j.slug as jenjang_slug, j.nama as jenjang_nama
+        `select u.id, u.nama, u.logo_url, u.alamat, u.kontak, u.email,
+                j.singkatan, j.slug as jenjang_slug, j.nama as jenjang_nama
            from admin_unit_sekolah a
            join unit_pendidikan u on u.id = a.unit_id
            left join jenjang j on j.id = u.jenjang_id
@@ -480,6 +481,10 @@ function pasangRuteLoginUnit(app, { tanya }) {
             jenjang: sekolah.singkatan ?? "-",
             /* Logo sekolah: dipakai kepala panel Sekolah, SPMB, dan Tata Usaha. */
             logo: sekolah.logo_url ?? "",
+            /* Alamat & kontak: dipakai kop surat setiap berkas yang diekspor. */
+            alamat: sekolah.alamat ?? "",
+            kontak: sekolah.kontak ?? "",
+            email: sekolah.email ?? "",
           },
           /* Penyebutan mengikuti jenjang sekolah ini: sekolah/madrasah atau kampus. */
           istilah: istilahUntukJenjang({ slug: sekolah.jenjang_slug, nama: sekolah.jenjang_nama }),
@@ -528,7 +533,8 @@ function pasangRuteLoginUnit(app, { tanya }) {
       const token = tokenDari(req, "x-sesi-unit");
       if (!token) return res.json({ ok: true, masuk: false });
       const sesi = await satu(
-        `select s.kode, s.unit_id, u.nama, u.logo_url, j.singkatan, j.slug as jenjang_slug, j.nama as jenjang_nama
+        `select s.kode, s.unit_id, u.nama, u.logo_url, u.alamat, u.kontak, u.email,
+                j.singkatan, j.slug as jenjang_slug, j.nama as jenjang_nama
            from sesi_unit s
            left join unit_pendidikan u on u.id = s.unit_id
            left join jenjang j on j.id = u.jenjang_id
@@ -548,7 +554,16 @@ function pasangRuteLoginUnit(app, { tanya }) {
         jenis: sesi.kode,
         nama: namaZis,
         unit: sesi.unit_id
-          ? { id: sesi.unit_id, nama: sesi.nama, jenjang: sesi.singkatan ?? "-", logo: sesi.logo_url ?? "" }
+          ? {
+              id: sesi.unit_id,
+              nama: sesi.nama,
+              jenjang: sesi.singkatan ?? "-",
+              logo: sesi.logo_url ?? "",
+              /* Alamat & kontak dipakai kop surat berkas yang diekspor unit ini. */
+              alamat: sesi.alamat ?? "",
+              kontak: sesi.kontak ?? "",
+              email: sesi.email ?? "",
+            }
           : null,
         istilah: istilahUntukJenjang({ slug: sesi.jenjang_slug, nama: sesi.jenjang_nama }),
         akses: sesi.kode === "zis" ? ["zis"] : AKSES_SEKOLAH,

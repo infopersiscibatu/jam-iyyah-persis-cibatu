@@ -1731,6 +1731,10 @@ const __ekspor = function pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBul
           jumlahTagihan: tagihan.length,
         },
         tahun,
+        /* Tahun ajaran aktif: dicetak pada kop surat berkas laporan. */
+        tahunAjaran:
+          (await satu("select nama from tahun_ajaran where aktif order by mulai desc nulls last limit 1"))
+            ?.nama ?? "",
         tahunPilihan: daftarTahun.length > 0 ? daftarTahun : [tahun],
         bulanan,
         kolom,
