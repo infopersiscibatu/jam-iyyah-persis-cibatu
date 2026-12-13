@@ -90,3 +90,37 @@ export const ubahStafUnit = (id: string, isian: { nama: string; jabatan: string 
 
 export const hapusStafUnit = (id: string) =>
   mintaUnit<JawabanStaf>(`${akar}/staf/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/* --------------------------------- absensi --------------------------------- */
+
+/** Satu baris kehadiran pada rekap absensi kampus. */
+export type AbsensiUnit = {
+  id: string;
+  nama: string;
+  jenis: "dosen" | "staf";
+  /** Jam masuk WIB, mis. "07:12". */
+  jam: string;
+  /** Jarak wajah saat dikenali (makin kecil makin mirip). */
+  skor: number | null;
+};
+
+export type RekapAbsensiUnit = {
+  ok: boolean;
+  tanggal: string;
+  /** Tanggal hari ini (WIB) menurut server — untuk menandai pilihan tanggal. */
+  hariIni: string | null;
+  hadir: AbsensiUnit[];
+  /** Dosen/staf yang belum tercatat pada tanggal itu. */
+  belum: { id: string; nama: string; jenis: "dosen" | "staf" }[];
+  ringkas: { dosen: number; staf: number; hadirDosen: number; hadirStaf: number; berwajah: number };
+};
+
+/** Rekap kehadiran dosen & staf pada satu tanggal (YYYY-MM-DD). */
+export const daftarAbsensiUnit = (tanggal: string) =>
+  mintaUnit<RekapAbsensiUnit>(`${akar}/absensi?tanggal=${encodeURIComponent(tanggal)}`);
+
+/** Hapus satu catatan kehadiran (mis. wajah orang lain ikut tercatat). */
+export const hapusAbsensiUnit = (id: string) =>
+  mintaUnit<{ ok: boolean; pesan?: string }>(`${akar}/absensi/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
