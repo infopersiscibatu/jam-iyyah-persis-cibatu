@@ -25,9 +25,10 @@ import { KerangkaDaftar } from "../../components/Kerangka";
  *   3. daftar mata kuliah semester tersebut, tempat mata kuliah diisi.
  *
  * Cakupan mata kuliah mengikuti kodenya. MKU (mata kuliah umum) disimpan satu baris
- * data dan otomatis tampil pada semua program studi; MKP (mata kuliah prodi) hanya
- * tampil pada prodi pemiliknya. Jenis dipilih lewat dropdown di borang, dan awalan
- * kodenya disiapkan otomatis supaya pengisian cepat.
+ * data untuk prodi yang dipilih saja — petugas mencentang prodi mana saja yang memakai
+ * mata kuliah itu, jadi tidak lagi otomatis berlaku pada semua prodi. MKP (mata kuliah
+ * prodi) hanya tampil pada prodi pemiliknya. Jenis dipilih lewat dropdown di borang,
+ * dan awalan kodenya disiapkan otomatis supaya pengisian cepat.
  *
  * Jenjang lain (sekolah, madrasah, MA) tetap memakai alur lama: kartu program lalu
  * daftar mata pelajaran, tanpa tingkat semester.
@@ -62,7 +63,10 @@ const awalanJenis = (jenis: JenisIsian, prodi: string) =>
 
 /** Bagian nomor dari kode lengkap, supaya petugas cukup mengetik nomornya. */
 const tailKode = (kode: string, prodi: string) => {
-  let sisa = kode.trim().toUpperCase().replace(/^MK[UP][-_\s]*/, "");
+  let sisa = kode
+    .trim()
+    .toUpperCase()
+    .replace(/^MK[UP][-_\s]*/, "");
   if (prodi) sisa = sisa.replace(new RegExp(`^${prodi}[-_\\s]*`), "");
   return sisa;
 };
@@ -75,7 +79,9 @@ const jenisDariKode = (kode: string): JenisIsian => {
 };
 
 const kodeDenganJenis = (kode: string, jenis: JenisIsian, prodi: string) =>
-  jenis === "BEBAS" ? kode.trim().toUpperCase() : `${awalanJenis(jenis, prodi)}${tailKode(kode, prodi)}`;
+  jenis === "BEBAS"
+    ? kode.trim().toUpperCase()
+    : `${awalanJenis(jenis, prodi)}${tailKode(kode, prodi)}`;
 
 export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
   const t = useIstilah();
@@ -107,6 +113,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
     nama: "",
     semester: 1,
     kelompok: "",
+    /* Prodi pemakai MKU; kosong berarti semua prodi (data lama). */
+    prodiMku: [] as string[],
   });
   const [galatBorang, setGalatBorang] = useState<string | null>(null);
   const [sibuk, setSibuk] = useState(false);
@@ -126,7 +134,9 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
       setDaftar(jawab.mapel);
       setProgram(jawab.jurusan ?? []);
     } catch (e) {
-      setGalat(e instanceof Error ? e.message : `Daftar ${judulMenu.toLowerCase()} belum bisa dimuat.`);
+      setGalat(
+        e instanceof Error ? e.message : `Daftar ${judulMenu.toLowerCase()} belum bisa dimuat.`,
+      );
     } finally {
       setMemuat(false);
     }
@@ -137,18 +147,26 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
   }, [muat]);
 
   const perluProgram = program.length > 0;
-  const prodiAktif = perluProgram ? program.find((p) => p.id === prodiBuka) ?? null : null;
+  const prodiAktif = perluProgram ? (program.find((p) => p.id === prodiBuka) ?? null) : null;
   const prodiKode = prodiAktif ? kodeProdi(prodiAktif.nama) : "";
   const awalan = awalanJenis(isian.jenis, prodiKode);
 
-  /** Mata kuliah terlihat pada sebuah prodi: milik prodi itu atau MKU (tanpa prodi). */
-  const untukProdi = (m: MapelUnit, id: string) => m.jurusanId === id || m.jurusanId === "";
+  /**
+   * Mata kuliah terlihat pada sebuah prodi: MKP milik prodi itu, dan MKU hanya pada prodi
+   * yang dicentang di borang. MKU tanpa centang (data lama) tetap tampil di semua prodi.
+   */
+  const untukProdi = (m: MapelUnit, id: string) => {
+    if (m.jurusanId) return m.jurusanId === id;
+    const dipilihProdi = m.jurusanIds ?? [];
+    return dipilihProdi.length === 0 || dipilihProdi.includes(id);
+  };
   const isiProdi = (id: string) => daftar.filter((m) => untukProdi(m, id));
   const isiSemester = (id: string, semester: number) =>
     daftar.filter((m) => untukProdi(m, id) && m.semester === semester);
 
   const jumlahProdi = (p: ProgramMapel) => isiProdi(p.id).length;
-  const jumlahMkpProdi = (p: ProgramMapel) => isiProdi(p.id).filter((m) => m.jurusanId === p.id).length;
+  const jumlahMkpProdi = (p: ProgramMapel) =>
+    isiProdi(p.id).filter((m) => m.jurusanId === p.id).length;
   const jumlahMku = (p: ProgramMapel) => isiProdi(p.id).filter((m) => m.jurusanId === "").length;
 
   /** Mata kuliah lama yang belum punya semester, supaya tetap bisa ditempatkan. */
@@ -176,7 +194,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
     (m.kelompok ?? "").toLowerCase().includes(kata);
 
   const disaring = sumber.filter(cocok);
-  const grupMkp = perluProgram && prodiAktif ? disaring.filter((m) => m.jurusanId === prodiAktif.id) : disaring;
+  const grupMkp =
+    perluProgram && prodiAktif ? disaring.filter((m) => m.jurusanId === prodiAktif.id) : disaring;
   const grupMku = perluProgram && prodiAktif ? disaring.filter((m) => m.jurusanId === "") : [];
 
   /** Tingkat yang sedang tampil, dipakai untuk judul dan tombol kembali. */
@@ -222,15 +241,20 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
   /* ---------------------------------- borang --------------------------------- */
 
   const bukaBorang = (sunting: MapelUnit | null) => {
-    const jenisSunting: JenisIsian = sunting ? jenisDariKode(sunting.kode ?? "") : modeSemester ? "MKP" : "BEBAS";
+    const jenisSunting: JenisIsian = sunting
+      ? jenisDariKode(sunting.kode ?? "")
+      : modeSemester
+        ? "MKP"
+        : "BEBAS";
     setBorang({ buka: true, sunting });
     setIsian({
       jenis: jenisSunting,
       nomor: sunting ? tailKode(sunting.kode ?? "", prodiKode) : "",
-      kodeBebas: sunting && jenisSunting === "BEBAS" ? sunting.kode ?? "" : "",
+      kodeBebas: sunting && jenisSunting === "BEBAS" ? (sunting.kode ?? "") : "",
       nama: sunting?.nama ?? "",
-      semester: sunting?.semester && sunting.semester > 0 ? sunting.semester : semesterBuka ?? 1,
+      semester: sunting?.semester && sunting.semester > 0 ? sunting.semester : (semesterBuka ?? 1),
       kelompok: sunting?.kelompok ?? "",
+      prodiMku: sunting && !sunting.jurusanId ? (sunting.jurusanIds ?? []) : [],
     });
     setGalatBorang(null);
   };
@@ -248,6 +272,11 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
       setGalatBorang(`Nomor kode belum diisi, misalnya ${awalan}01.`);
       return;
     }
+    /* MKU tidak lagi berlaku untuk semua prodi: pilih prodi pemakainya lebih dahulu. */
+    if (isian.jenis === "MKU" && perluProgram && isian.prodiMku.length === 0) {
+      setGalatBorang("Pilih minimal satu program studi yang memakai mata kuliah MKU ini.");
+      return;
+    }
 
     const kode =
       isian.jenis === "BEBAS"
@@ -261,8 +290,9 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
         nama: isian.nama.trim(),
         kode: kode || undefined,
         kelompok: isian.kelompok.trim() || undefined,
-        /* MKU disimpan tanpa prodi supaya tampil di semua prodi. */
+        /* MKU menyimpan daftar prodi pemakainya; MKP tetap satu prodi. */
         jurusanId: isian.jenis === "MKU" ? undefined : prodiAktif?.id,
+        jurusanIds: isian.jenis === "MKU" ? isian.prodiMku : undefined,
         semester: modeSemester ? isian.semester : undefined,
       };
       const jawab = borang.sunting
@@ -290,7 +320,14 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
   const hapus = async (m: MapelUnit) => {
     const ya = await mintaKonfirmasi(
       m.jurusanId === "" && perluProgram
-        ? `Hapus ${m.nama}? Kodenya MKU, jadi mata kuliah ini hilang dari semua program studi.`
+        ? `Hapus ${m.nama}? Kodenya MKU, jadi mata kuliah ini hilang dari ${
+            (m.jurusanIds ?? []).length === 0
+              ? "semua program studi"
+              : (m.jurusanIds ?? [])
+                  .map((id) => program.find((p) => p.id === id)?.nama)
+                  .filter(Boolean)
+                  .join(", ")
+          }.`
         : `Hapus ${m.nama} dari daftar ${judulMenu.toLowerCase()}?`,
       { judul: `Hapus ${judulMenu}`, labelYa: "Ya, hapus" },
     );
@@ -316,12 +353,19 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
   const jenisTabel = modeSemester ? "MKP" : "BEBAS";
 
   const bukaTabel = () => {
-    setTabel({ buka: true, baris: barisKosong(4, jenisTabel, awalanJenis(jenisTabel, prodiKode)), tempel: "" });
+    setTabel({
+      buka: true,
+      baris: barisKosong(4, jenisTabel, awalanJenis(jenisTabel, prodiKode)),
+      tempel: "",
+    });
     setGalatTabel(null);
   };
 
   const ubahBaris = (kunci: number, bagian: Partial<BarisBaru>) =>
-    setTabel((b) => ({ ...b, baris: b.baris.map((r) => (r.kunci === kunci ? { ...r, ...bagian } : r)) }));
+    setTabel((b) => ({
+      ...b,
+      baris: b.baris.map((r) => (r.kunci === kunci ? { ...r, ...bagian } : r)),
+    }));
 
   /** Ganti jenis lewat dropdown: awalan kode ikut berganti, nomornya tetap. */
   const gantiJenisBaris = (kunci: number, jenis: JenisIsian) =>
@@ -377,7 +421,9 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
       return;
     }
     const baris = tabel.baris
-      .filter((b) => b.nama.trim() !== "" && (b.jenis === "BEBAS" || tailKode(b.kode, prodiKode) !== ""))
+      .filter(
+        (b) => b.nama.trim() !== "" && (b.jenis === "BEBAS" || tailKode(b.kode, prodiKode) !== ""),
+      )
       .map((b) => ({
         nama: b.nama.trim(),
         kode: kodeDenganJenis(b.kode, b.jenis, prodiKode) || undefined,
@@ -392,13 +438,16 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
     try {
       const jawab = await tambahMapelBanyak({
         jurusanId: prodiAktif?.id,
-        semester: modeSemester ? semesterBuka ?? undefined : undefined,
+        semester: modeSemester ? (semesterBuka ?? undefined) : undefined,
         baris,
       });
       setDaftar(jawab.mapel);
       if (jawab.jurusan) setProgram(jawab.jurusan);
       setPesan(jawab.pesan ?? "Data tersimpan.");
-      beritahu((jawab.dilewati?.length ?? 0) > 0 ? "galat" : "sukses", jawab.pesan ?? "Data tersimpan.");
+      beritahu(
+        (jawab.dilewati?.length ?? 0) > 0 ? "galat" : "sukses",
+        jawab.pesan ?? "Data tersimpan.",
+      );
       setTabel({ buka: false, baris: [], tempel: "" });
     } catch (e) {
       setGalatTabel(e instanceof Error ? e.message : "Data belum bisa disimpan.");
@@ -454,8 +503,12 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                 : "border-black/[0.08] bg-white hover:border-persis-800/30 hover:bg-cream-50"
             }`}
           >
-            <span className="text-[8.5px] font-bold tracking-[0.1em] text-ink-400 uppercase">{t.tingkat}</span>
-            <span className="font-header text-[21px] leading-none font-extrabold text-persis-900">{s}</span>
+            <span className="text-[8.5px] font-bold tracking-[0.1em] text-ink-400 uppercase">
+              {t.tingkat}
+            </span>
+            <span className="font-header text-[21px] leading-none font-extrabold text-persis-900">
+              {s}
+            </span>
             <span className="mt-1.5 text-[10px] leading-snug text-ink-600">
               {kosong ? `belum ada ${t.materiKecil}` : `${isi.length} ${satuanAngka}`}
             </span>
@@ -464,7 +517,10 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                 {isi.length - mkuSemester} MKP · {mkuSemester} MKU
               </span>
             ) : null}
-            <Icon name="chevron-right" className="absolute top-2.5 right-2 h-3.5 w-3.5 text-ink-400" />
+            <Icon
+              name="chevron-right"
+              className="absolute top-2.5 right-2 h-3.5 w-3.5 text-ink-400"
+            />
           </button>
         );
       })}
@@ -482,7 +538,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
               {tanpaSemester.length} {t.materiKecil} belum punya {t.tingkat.toLowerCase()}
             </span>
             <span className="mt-0.5 block text-[10px] leading-relaxed text-ink-600">
-              Data lama dari sebelum menu ini diperbarui. Tekan untuk menempatkannya pada {t.tingkat.toLowerCase()} 1–8.
+              Data lama dari sebelum menu ini diperbarui. Tekan untuk menempatkannya pada{" "}
+              {t.tingkat.toLowerCase()} 1–8.
             </span>
           </span>
           <Icon name="chevron-right" className="mt-1 h-4 w-4 shrink-0 text-ink-400" />
@@ -492,7 +549,11 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
   );
 
   const barisMapel = (m: MapelUnit) => (
-    <li key={m.id} data-testid={`mapel-baris-${m.id}`} className="flex items-start justify-between gap-3 py-2.5">
+    <li
+      key={m.id}
+      data-testid={`mapel-baris-${m.id}`}
+      className="flex items-start justify-between gap-3 py-2.5"
+    >
       <span className="min-w-0 flex-1">
         <span className="block text-[12px] font-semibold text-ink-900">{m.nama}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10.5px] text-persis-900">
@@ -511,7 +572,17 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             </span>
           ) : null}
           {m.kelompok ? <span>{m.kelompok}</span> : null}
-          {m.jurusanId === "" && perluProgram ? <span>· semua prodi</span> : null}
+          {m.jurusanId === "" && perluProgram ? (
+            <span>
+              ·{" "}
+              {(m.jurusanIds ?? []).length === 0
+                ? "semua prodi"
+                : (m.jurusanIds ?? [])
+                    .map((id) => kodeProdi(program.find((p) => p.id === id)?.nama ?? ""))
+                    .filter(Boolean)
+                    .join(", ")}
+            </span>
+          ) : null}
           {m.aktif ? null : <span className="font-semibold text-rose-600">nonaktif</span>}
         </span>
         <span className="mt-1 inline-block rounded-full bg-cream-100 px-2 py-0.5 text-[9.5px] font-bold text-persis-900">
@@ -521,7 +592,12 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1.5">
-        <TombolIkon nama="pencil" label={`Ubah ${m.nama}`} testid={`mapel-ubah-${m.id}`} onClick={() => bukaBorang(m)} />
+        <TombolIkon
+          nama="pencil"
+          label={`Ubah ${m.nama}`}
+          testid={`mapel-ubah-${m.id}`}
+          onClick={() => bukaBorang(m)}
+        />
         <TombolIkon
           nama="trash"
           label={`Hapus ${m.nama}`}
@@ -534,7 +610,11 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
   );
 
   const judul =
-    tingkat === "prodi" ? judulMenu : tingkat === "semester" ? prodiAktif?.nama ?? judulMenu : namaTempat;
+    tingkat === "prodi"
+      ? judulMenu
+      : tingkat === "semester"
+        ? (prodiAktif?.nama ?? judulMenu)
+        : namaTempat;
   const angkaKepala =
     tingkat === "prodi"
       ? daftar.length
@@ -552,12 +632,14 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
           keterangan={
             tingkat === "prodi"
               ? `Pilih ${t.jurusan.toLowerCase()} untuk membuka ${
-                  modeSemester ? `${t.tingkat.toLowerCase()} 1–8, lalu isi ${t.materiKecil} pada ${t.tingkat.toLowerCase()} itu` : `daftar ${t.materiKecil}`
+                  modeSemester
+                    ? `${t.tingkat.toLowerCase()} 1–8, lalu isi ${t.materiKecil} pada ${t.tingkat.toLowerCase()} itu`
+                    : `daftar ${t.materiKecil}`
                 }.`
               : tingkat === "semester"
                 ? `${t.tingkat} 1–8 pada ${prodiAktif?.nama ?? ""}. Tekan satu ${t.tingkat.toLowerCase()} untuk melihat dan mengisi ${t.materiKecil}nya.`
                 : `${prodiAktif ? `${prodiAktif.nama}${modeSemester && semesterBuka !== null ? ` · ${t.tingkat.toLowerCase()} ${semesterBuka}` : ""}. ` : ""}${
-                    perluProgram ? "MKP hanya milik prodi ini, MKU berlaku di semua prodi." : ""
+                    perluProgram ? "MKP hanya milik prodi ini; MKU dipakai prodi yang dipilih." : ""
                   }`
           }
           angka={angkaKepala}
@@ -598,9 +680,10 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
           <>
             {kartuProgram}
             <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[10.5px] leading-relaxed text-ink-600">
-              Kode <span className="font-bold">MKU</span> menyimpan satu data mata kuliah umum yang otomatis muncul di{" "}
-              <span className="font-semibold">semua program studi</span>. Kode <span className="font-bold">MKP</span>{" "}
-              hanya muncul pada program studi tempat ia diisi.
+              Kode <span className="font-bold">MKU</span> menyimpan satu data mata kuliah umum yang
+              muncul hanya pada <span className="font-semibold">program studi yang dicentang</span>{" "}
+              di borangnya. Kode <span className="font-bold">MKP</span> hanya muncul pada program
+              studi tempat ia diisi.
             </p>
             {program.length === 0 && t.unit === "kampus" && onBukaMenu ? (
               <div className="mt-3 rounded-xl bg-cream-100 px-3 py-2">
@@ -632,8 +715,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             </button>
             {kartuSemester}
             <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[10.5px] leading-relaxed text-ink-600">
-              Jumlah MKU pada setiap {t.tingkat.toLowerCase()} berlaku untuk semua program studi, jadi angkanya sama di
-              setiap prodi. MKP hanya dihitung pada prodi ini.
+              Jumlah MKU pada setiap {t.tingkat.toLowerCase()} mengikuti prodi yang memakainya, jadi
+              angkanya bisa berbeda antarprodi. MKP hanya dihitung pada prodi ini.
             </p>
           </>
         ) : (
@@ -652,8 +735,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
 
             {modeSemester && semesterBuka === 0 ? (
               <p className="mt-3 rounded-xl border border-gold-300/70 bg-cream-100 px-3 py-2 text-justify text-[10.5px] leading-relaxed text-persis-900">
-                Ini {t.materiKecil} lama yang belum ditempatkan pada semester mana pun. Tekan tombol ubah pada salah
-                satunya, lalu pilih semesternya.
+                Ini {t.materiKecil} lama yang belum ditempatkan pada semester mana pun. Tekan tombol
+                ubah pada salah satunya, lalu pilih semesternya.
               </p>
             ) : null}
 
@@ -676,7 +759,9 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
               >
                 {sumber.length === 0
                   ? `Belum ada ${t.materiKecil}${prodiAktif ? ` pada ${prodiAktif.nama}` : ""}${
-                      modeSemester && semesterBuka !== null ? ` ${t.tingkat.toLowerCase()} ${semesterBuka}` : ""
+                      modeSemester && semesterBuka !== null
+                        ? ` ${t.tingkat.toLowerCase()} ${semesterBuka}`
+                        : ""
                     }. Tekan Tambah ${t.materiKecil} atau Tambah lewat tabel untuk mendata sekaligus.`
                   : `Tidak ada ${t.materiKecil} yang cocok dengan pencarian.`}
               </p>
@@ -697,7 +782,9 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                   <div className="mt-4" data-testid="mapel-grup-mku">
                     <p className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.08] pb-1.5 text-[10px] font-bold tracking-[0.06em] text-gold-700 uppercase">
                       <span>{t.materiKecil} umum · MKU</span>
-                      <span className="text-[9px] font-semibold text-ink-400">berlaku di semua prodi</span>
+                      <span className="text-[9px] font-semibold text-ink-400">
+                        sesuai prodi yang dipilih
+                      </span>
                     </p>
                     <ul className="divide-y divide-black/[0.06]">{grupMku.map(barisMapel)}</ul>
                   </div>
@@ -706,9 +793,10 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             )}
 
             <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[10.5px] leading-relaxed text-ink-600">
-              {sumber.length} {t.materiKecil} pada {namaTempat}. MKU disimpan satu kali sebagai data umum, jadi mengubah
-              atau menghapusnya ikut mengubah tampilannya di semua program studi. {judulMenu} yang sudah dipakai pada
-              sebuah nilai tidak dapat dihapus — hapus nilai itu lebih dahulu pada menu Nilai.
+              {sumber.length} {t.materiKecil} pada {namaTempat}. MKU disimpan satu kali untuk prodi
+              yang dicentang, jadi mengubah daftar prodinya ikut mengubah tampilannya pada prodi
+              lain yang memakai mata kuliah itu. {judulMenu} yang sudah dipakai pada sebuah nilai
+              tidak dapat dihapus — hapus nilai itu lebih dahulu pada menu Nilai.
             </p>
           </>
         )}
@@ -723,7 +811,7 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             perluProgram
               ? `Tersimpan pada ${prodiAktif?.nama ?? "program studi yang dipilih"}${
                   modeSemester ? ` ${t.tingkat.toLowerCase()} ${isian.semester}` : ""
-                }. Kode MKU membuatnya tampil di semua prodi.`
+                }. Kode MKU dipakai bersama prodi yang dicentang di bawah.`
               : `${judulMenu} ini langsung tersedia sebagai pilihan pada menu Nilai.`
           }
           onTutup={() => setBorang({ buka: false, sunting: null })}
@@ -745,12 +833,70 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
               nilai={isian.jenis}
               onUbah={(v) => setIsian((b) => ({ ...b, jenis: v as JenisIsian }))}
               opsi={[
-                { nilai: "MKP", label: `MKP — ${t.materiKecil} prodi${prodiKode ? ` (${prodiKode})` : ""}` },
-                { nilai: "MKU", label: "MKU — mata kuliah umum, semua prodi" },
+                {
+                  nilai: "MKP",
+                  label: `MKP — ${t.materiKecil} prodi${prodiKode ? ` (${prodiKode})` : ""}`,
+                },
+                { nilai: "MKU", label: "MKU — mata kuliah umum, pilih prodinya" },
                 { nilai: "BEBAS", label: "Kode bebas — tanpa awalan MKU/MKP" },
               ]}
-              petunjuk="MKU tampil di semua prodi, MKP hanya di prodi ini. Awalan kode mengikuti pilihan."
+              petunjuk="MKU dipakai beberapa prodi sekaligus (pilih prodinya di bawah), MKP hanya di prodi ini. Awalan kode mengikuti pilihan."
             />
+
+            {isian.jenis === "MKU" && perluProgram ? (
+              <div data-testid="mapel-mku-prodi">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="field-label">Program studi yang memakai MKU ini</span>
+                  <button
+                    type="button"
+                    data-testid="mapel-mku-semua"
+                    onClick={() =>
+                      setIsian((b) => ({
+                        ...b,
+                        prodiMku:
+                          b.prodiMku.length === program.length ? [] : program.map((p) => p.id),
+                      }))
+                    }
+                    className="shrink-0 rounded-full border border-black/[0.10] px-2.5 py-1 text-[10px] font-semibold text-persis-900"
+                  >
+                    {isian.prodiMku.length === program.length ? "Kosongkan" : "Pilih semua"}
+                  </button>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {program.map((p) => {
+                    const aktif = isian.prodiMku.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        data-testid={`mapel-mku-prodi-${p.id}`}
+                        aria-pressed={aktif}
+                        onClick={() =>
+                          setIsian((b) => ({
+                            ...b,
+                            prodiMku: aktif
+                              ? b.prodiMku.filter((x) => x !== p.id)
+                              : [...b.prodiMku, p.id],
+                          }))
+                        }
+                        className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition ${
+                          aktif
+                            ? "border-persis-900 bg-persis-900 text-white"
+                            : "border-black/[0.12] bg-white text-ink-600"
+                        }`}
+                      >
+                        {aktif ? "✓ " : ""}
+                        {kodeProdi(p.nama)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[10px] leading-relaxed text-ink-400">
+                  {isian.prodiMku.length} program studi dipilih. Mata kuliah ini hanya muncul pada
+                  prodi yang dicentang, termasuk pada menu Nilai.
+                </p>
+              </div>
+            ) : null}
 
             {isian.jenis === "BEBAS" ? (
               <Kolom
@@ -777,7 +923,9 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                     data-testid="mapel-nomor"
                     value={isian.nomor}
                     maxLength={20}
-                    onChange={(e) => setIsian((b) => ({ ...b, nomor: e.target.value.toUpperCase() }))}
+                    onChange={(e) =>
+                      setIsian((b) => ({ ...b, nomor: e.target.value.toUpperCase() }))
+                    }
                     placeholder="01"
                     className="w-full px-3 py-2.5 text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400"
                   />
@@ -804,7 +952,10 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                   testid="mapel-semester-pilih"
                   nilai={String(isian.semester)}
                   onUbah={(v) => setIsian((b) => ({ ...b, semester: Number(v) }))}
-                  opsi={SEMUA_SEMESTER.map((s) => ({ nilai: String(s), label: `${t.tingkat} ${s}` }))}
+                  opsi={SEMUA_SEMESTER.map((s) => ({
+                    nilai: String(s),
+                    label: `${t.tingkat} ${s}`,
+                  }))}
                 />
               ) : null}
               <Kolom
@@ -820,7 +971,9 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             <div
               data-testid="mapel-cakupan"
               className={`rounded-xl border px-3 py-2.5 ${
-                isian.jenis === "MKU" ? "border-gold-300/70 bg-cream-100" : "border-mint-100 bg-mint-100/50"
+                isian.jenis === "MKU"
+                  ? "border-gold-300/70 bg-cream-100"
+                  : "border-mint-100 bg-mint-100/50"
               }`}
             >
               <p className="text-[10.5px] font-bold text-persis-900">
@@ -832,9 +985,13 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
               </p>
               <p className="mt-1 text-justify text-[10.5px] leading-relaxed text-ink-600">
                 {isian.jenis === "MKU"
-                  ? `Tampil pada ${modeSemester ? `${t.tingkat.toLowerCase()} ${isian.semester} ` : ""}di semua program studi (${
-                      program.map((p) => kodeProdi(p.nama)).join(", ") || "seluruh prodi"
-                    }). Cukup diisi sekali.`
+                  ? `Tampil pada ${modeSemester ? `${t.tingkat.toLowerCase()} ${isian.semester} ` : ""}untuk ${
+                      isian.prodiMku.length === 0
+                        ? "belum ada prodi yang dipilih"
+                        : isian.prodiMku
+                            .map((id) => kodeProdi(program.find((p) => p.id === id)?.nama ?? ""))
+                            .join(", ")
+                    }. Satu baris data dipakai bersama prodi itu, jadi cukup diisi sekali.`
                   : isian.jenis === "MKP"
                     ? `Hanya tampil pada ${prodiAktif?.nama ?? "prodi ini"}. Program studi lain tidak melihatnya.`
                     : "Kode bebas tidak mengubah cakupan: mata pelajaran mengikuti prodi yang dipilih, atau jenjang bila tanpa prodi."}
@@ -850,8 +1007,10 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
           testid="mapel-tabel"
           judul={`Tambah ${judulMenu} lewat tabel`}
           keterangan={`Semua baris disimpan pada ${prodiAktif ? prodiAktif.nama : t.statUnit}${
-            modeSemester && semesterBuka !== null ? ` ${t.tingkat.toLowerCase()} ${semesterBuka}` : ""
-          }. Baris berkode MKU otomatis menjadi mata kuliah umum.`}
+            modeSemester && semesterBuka !== null
+              ? ` ${t.tingkat.toLowerCase()} ${semesterBuka}`
+              : ""
+          }. Baris berkode MKU otomatis berlaku untuk prodi ini — tambahkan prodi lain lewat borang satuan.`}
           onTutup={() => setTabel({ buka: false, baris: [], tempel: "" })}
           aksi={
             <div className="space-y-2">
@@ -863,7 +1022,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                 label={`Simpan${barisSiap > 0 ? ` ${barisSiap}` : ""} ${t.materiKecil}`}
               />
               <p className="text-center text-[10px] leading-relaxed text-ink-400">
-                {barisSiap} baris siap disimpan. Nama atau kode yang sudah terdaftar otomatis dilewati.
+                {barisSiap} baris siap disimpan. Nama atau kode yang sudah terdaftar otomatis
+                dilewati.
               </p>
             </div>
           }
@@ -872,8 +1032,8 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             {galatTabel ? <Pesan tipe="galat" teks={galatTabel} /> : null}
 
             <p className="text-[10px] leading-relaxed text-ink-600">
-              Pilih <span className="font-semibold text-persis-900">MKP/MKU</span> pada dropdown setiap baris; awalan
-              kodenya menyesuaikan sendiri, jadi cukup ketik nomornya.
+              Pilih <span className="font-semibold text-persis-900">MKP/MKU</span> pada dropdown
+              setiap baris; awalan kodenya menyesuaikan sendiri, jadi cukup ketik nomornya.
             </p>
 
             <div className="space-y-2">
@@ -900,7 +1060,12 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
                     <button
                       type="button"
                       aria-label={`Hapus baris ${i + 1}`}
-                      onClick={() => setTabel((x) => ({ ...x, baris: x.baris.filter((r) => r.kunci !== b.kunci) }))}
+                      onClick={() =>
+                        setTabel((x) => ({
+                          ...x,
+                          baris: x.baris.filter((r) => r.kunci !== b.kunci),
+                        }))
+                      }
                       className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-200 text-rose-600"
                     >
                       <Icon name="trash" className="h-3.5 w-3.5" />
@@ -979,10 +1144,12 @@ export default function MataPelajaran({ onBukaMenu }: { onBukaMenu?: (id: string
             </div>
 
             <div className="rounded-xl border border-black/[0.08] bg-cream-50/60 p-2.5">
-              <p className="text-[10.5px] font-semibold text-persis-900">Ingin lebih cepat? Tempel daftarnya</p>
+              <p className="text-[10.5px] font-semibold text-persis-900">
+                Ingin lebih cepat? Tempel daftarnya
+              </p>
               <p className="mt-0.5 text-[10px] leading-relaxed text-ink-600">
-                Satu {t.materiKecil} setiap baris. Boleh juga berbentuk Nama; KODE; Kelompok — awalan MKU/MKP pada kode
-                menentukan jenisnya.
+                Satu {t.materiKecil} setiap baris. Boleh juga berbentuk Nama; KODE; Kelompok —
+                awalan MKU/MKP pada kode menentukan jenisnya.
               </p>
               <textarea
                 data-testid="mapel-tabel-tempel"
