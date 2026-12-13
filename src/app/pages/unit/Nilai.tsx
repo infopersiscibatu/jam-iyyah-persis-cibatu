@@ -4,6 +4,8 @@ import { Angka, Kolom, Pesan, Pilih } from "../../components/admin/Form";
 import PemilihPeserta, { KartuPeserta } from "../../components/unit/PemilihPeserta";
 import { beritahu, mintaKonfirmasi } from "../../lib/notifikasiAdmin";
 import { useIstilah } from "../../lib/istilah";
+import { useProfil } from "../../lib/profil";
+import { useSesiUnit } from "../../lib/sesiUnit";
 import type { SiswaUnit } from "../../lib/unitSekolah";
 import {
   ambilNilaiSiswa,
@@ -582,6 +584,9 @@ const gayaPilihan = (aktif: boolean) =>
  */
 function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
   const t = useIstilah();
+  /* Kop berkas PDF: identitas situs dan nama unit pendidikan. */
+  const { identitas } = useProfil();
+  const { sesi } = useSesiUnit();
 
   /* Daftar mahasiswa beserta semester & program studinya. */
   const [lingkup, setLingkup] = useState<JawabanLingkupNilai | null>(null);
@@ -602,6 +607,8 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
   const [semesterKe, setSemesterKe] = useState<number | null>(null);
   const [isian, setIsian] = useState<Record<string, { nilai: string; predikat: string }>>({});
   const [semesterTeks, setSemesterTeks] = useState("");
+  /* Unduhan PDF yang sedang dibuat: satu semester atau seluruhnya. */
+  const [sibukPdf, setSibukPdf] = useState<"satu" | "semua" | null>(null);
 
   const [galat, setGalat] = useState<string | null>(null);
   const [pesan, setPesan] = useState<string | null>(null);
@@ -856,6 +863,58 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
     }
   };
 
+  /**
+   * Unduh kartu hasil studi sebagai PDF.
+   *
+   * `satu` mencetak semester yang sedang dibuka saja, `semua` mencetak semester 1–8
+   * sekaligus. Datanya diambil ulang dengan seluruh mata kuliah jenjang, lalu disusun per
+   * semester — jadi berkasnya memuat nilai semester lama yang sudah tersimpan.
+   */
+  const unduhPdf = async (mode: "satu" | "semua") => {
+    if (!mahasiswa || sibuk || sibukPdf) return;
+    setSibukPdf(mode);
+    setGalat(null);
+    setPesan(null);
+    try {
+      const data = await ambilNilaiSiswa(mahasiswa.id, { semua: true });
+      const { susunKhs, unduhNilaiPdf } = await import("../../lib/eksporNilai");
+      const nomor = semesterKe ?? mahasiswa.semester ?? null;
+      const pilihan = mode === "satu" && nomor !== null ? [nomor] : null;
+      const bagian = susunKhs(data, pilihan);
+      await unduhNilaiPdf(
+        {
+          siswa: {
+            nama: mahasiswa.nama,
+            kelas: mahasiswa.kelas,
+            prodi:
+              data.lingkup?.prodi?.nama ||
+              (mahasiswa.prodiId ? namaProdi(mahasiswa.prodiId) : undefined),
+            jenjang: t.statUnit,
+          },
+          semester: bagian,
+          tahunAkademik: semesterTeks || data.semesterBerjalan || undefined,
+          keterangan:
+            mode === "satu"
+              ? `${t.tingkat} ${nomor ?? "-"}`
+              : `Seluruh ${t.tingkat.toLowerCase()} 1–8`,
+          unit: sesi?.unit?.nama ?? "PC PERSIS Cibatu",
+          logo: identitas.logo,
+          badan: "PC PERSIS Cibatu",
+          wilayah: identitas.wilayahLengkap,
+          judul: "Kartu Hasil Studi",
+        },
+        pilihan,
+      );
+      beritahu("sukses", "Berkas PDF kartu hasil studi sudah diunduh.");
+    } catch (e) {
+      setGalat(
+        e instanceof Error ? e.message : "Berkas PDF belum bisa dibuat. Coba lagi sebentar.",
+      );
+    } finally {
+      setSibukPdf(null);
+    }
+  };
+
   /* ------------------------------ tampilan ------------------------------ */
 
   /* Rekap kartu semester 1–8 dari server; cadangan kosong bila jawabannya belum memuat. */
@@ -984,6 +1043,38 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
               ? `Kembali ke nilai per ${t.tingkat.toLowerCase()}`
               : `Tampilkan semua ${t.materiKecil}`}
           </button>
+
+          {/* Kartu hasil studi bisa diunduh untuk semester yang dibuka atau seluruhnya. */}
+          <div className="mt-2.5 grid gap-2 border-t border-black/[0.06] pt-3 sm:grid-cols-2">
+            <button
+              type="button"
+              data-testid="nilai-unduh-semester"
+              disabled={sibuk || memuat || semesterKe === null || sibukPdf !== null}
+              onClick={() => void unduhPdf("satu")}
+              className="flex items-center justify-center gap-1.5 rounded-full border border-persis-800/25 bg-mint-deep py-2 text-[11px] font-bold text-persis-900 disabled:opacity-50"
+            >
+              <Icon name="clipboard" className="h-3.5 w-3.5" />
+              {sibukPdf === "satu"
+                ? "Menyiapkan PDF…"
+                : `Unduh PDF ${t.tingkat.toLowerCase()} ${semesterKe ?? ""}`.trim()}
+            </button>
+            <button
+              type="button"
+              data-testid="nilai-unduh-semua"
+              disabled={sibuk || memuat || sibukPdf !== null}
+              onClick={() => void unduhPdf("semua")}
+              className="flex items-center justify-center gap-1.5 rounded-full bg-persis-900 py-2 text-[11px] font-bold text-white disabled:opacity-50"
+            >
+              <Icon name="clipboard" className="h-3.5 w-3.5" />
+              {sibukPdf === "semua"
+                ? "Menyiapkan PDF…"
+                : `Unduh PDF semua ${t.tingkat.toLowerCase()} (1–8)`}
+            </button>
+          </div>
+          <p className="mt-2 text-justify text-[10px] leading-relaxed text-ink-600">
+            Berkas PDF memuat seluruh {t.materiKecil} pada {t.tingkat.toLowerCase()} tersebut
+            beserta nilai dan predikatnya. Nilai yang belum diterbitkan ditandai tanda bintang.
+          </p>
         </section>
 
         {memuat ? (
