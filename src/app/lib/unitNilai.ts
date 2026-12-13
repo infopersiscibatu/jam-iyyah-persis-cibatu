@@ -272,7 +272,9 @@ export type MapelUnit = {
   /** Program studi (jurusan) pemilik mata kuliah; kosong bila jenjang tanpa jurusan. */
   jurusanId: string;
   jurusan: string;
-  /** "MKU" (mata kuliah umum, tampil di semua prodi), "MKP" (milik satu prodi), atau "" bila kodenya biasa. */
+  /** Program studi yang memakai sebuah MKU; kosong berarti semua prodi (data lama). */
+  jurusanIds: string[];
+  /** "MKU" (mata kuliah umum), "MKP" (milik satu prodi), atau "" bila kodenya biasa. */
   jenis: string;
   /** Semester tempat mata kuliah ditawarkan (1–8); 0 bila jenjang ini tidak memakai semester. */
   semester: number;
@@ -305,6 +307,8 @@ export const tambahMapelUnit = (isian: {
   kode?: string;
   kelompok?: string;
   jurusanId?: string;
+  /** Prodi pemakai MKU; kosong berarti semua prodi. */
+  jurusanIds?: string[];
   semester?: number;
 }) =>
   mintaUnit<JawabanMapel>("/api/unit/sekolah/mapel", {
@@ -334,6 +338,8 @@ export const ubahMapelUnit = (
     kelompok?: string;
     aktif?: boolean;
     jurusanId?: string;
+    /** Prodi pemakai MKU; kosong berarti semua prodi. */
+    jurusanIds?: string[];
     semester?: number;
   },
 ) =>
