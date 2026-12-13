@@ -904,6 +904,10 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
           /* Kop berkas: nama sekolah/kampus itu sendiri, bukan nama situs. */
           unit: sesi?.unit?.nama ?? identitas.namaLengkap ?? "",
           logo: sesi?.unit?.logo?.trim() || identitas.logo,
+          /* Alamat & kontak unit untuk kop surat berkas. */
+          alamat: sesi?.unit?.alamat?.trim() || identitas.alamat || "",
+          kontak: sesi?.unit?.kontak?.trim() || identitas.telepon || identitas.whatsapp || "",
+          email: sesi?.unit?.email?.trim() || identitas.email || "",
           judul: "Kartu Hasil Studi",
         },
         pilihan,
