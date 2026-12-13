@@ -11,6 +11,8 @@ export type NilaiUnit = {
   id: string;
   mapelId: string;
   mapel: string;
+  /** Semester mata kuliah menurut menu Mata Kuliah (0 bila belum diisi). */
+  mapelSemester?: number;
   semester: string;
   nilai: number;
   predikat: string;
@@ -54,8 +56,21 @@ export type LingkupNilai = {
   kelas: string;
   /** Semester mahasiswa yang dibaca dari kelasnya (menu Kelas); null bila belum terbaca. */
   semester: number | null;
+  /** Kartu semester yang sedang dibuka pada halaman mahasiswa (null bila semua). */
+  semesterDilihat?: number | null;
   /** Program studi mahasiswa, dibaca dari data peserta; null bila belum diisi. */
   prodi: { id: string; nama: string } | null;
+};
+
+/** Rekap satu kartu semester pada halaman mahasiswa. */
+export type RekapSemester = {
+  semester: number;
+  /** Berapa mata kuliah semester itu pada program studi mahasiswa ini. */
+  mapel: number;
+  /** Berapa nilai yang sudah tersimpan pada semester itu. */
+  nilai: number;
+  /** Berapa di antaranya sudah terbit ke portal wali. */
+  terbit: number;
 };
 
 /** Satu mahasiswa pada daftar menu Nilai kampus (program studi → semester → mahasiswa). */
@@ -98,6 +113,10 @@ export type MuatanNilai = {
   }[];
   /** Lingkup semester & program studi peserta; kosong pada jawaban lama (sebelum pembaruan). */
   lingkup?: LingkupNilai;
+  /** Rekap kartu semester 1–8: jumlah mata kuliah, nilai tersimpan, dan yang terbit. */
+  semester?: RekapSemester[];
+  /** Mata kuliah yang belum berisi semester pada menu Mata Kuliah. */
+  mapelTanpaSemester?: number;
   nilai: NilaiUnit[];
   /** Tahfidz hanya berisi catatan setoran — tanpa capaian/target. */
   tahfidz: { setoran: SetoranUnit[] };
@@ -112,13 +131,24 @@ export type MuatanNilai = {
 };
 
 /**
- * Nilai & catatan satu peserta. `semua` membuka seluruh mata kuliah jenjang — dipakai
- * bila petugas ingin mengisi nilai di luar semester/prodi peserta tersebut.
+ * Nilai & catatan satu peserta.
+ *
+ * `semester` adalah kartu semester 1–8 yang dibuka pada halaman mahasiswa; nilai yang
+ * sudah tersimpan pada semester itu ikut terbawa, sehingga riwayat semester sebelumnya
+ * tetap bisa dilihat dan dibetulkan. `semua` membuka seluruh mata kuliah jenjang.
  */
-export const ambilNilaiSiswa = (santriId: string, opsi?: { semua?: boolean }) =>
-  mintaUnit<MuatanNilai>(
-    `/api/unit/sekolah/nilai/${encodeURIComponent(santriId)}${opsi?.semua ? "?semua=1" : ""}`,
+export const ambilNilaiSiswa = (
+  santriId: string,
+  opsi?: { semua?: boolean; semester?: number | null },
+) => {
+  const kueri = new URLSearchParams();
+  if (opsi?.semua) kueri.set("semua", "1");
+  if (opsi?.semester) kueri.set("semester", String(opsi.semester));
+  const ekor = kueri.toString();
+  return mintaUnit<MuatanNilai>(
+    `/api/unit/sekolah/nilai/${encodeURIComponent(santriId)}${ekor ? `?${ekor}` : ""}`,
   );
+};
 
 /**
  * Daftar mahasiswa beserta semester & program studinya — bahan alur menu Nilai di
@@ -151,6 +181,8 @@ export const simpanNilaiBanyak = (isian: {
   santriId: string;
   /** Tahun akademik / semester yang dipakai semua baris, mis. "Ganjil 1447 H". */
   semester?: string;
+  /** Kartu semester 1–8 yang sedang dibuka, supaya jawabannya kembali ke semester itu. */
+  semesterKe?: number | null;
   baris: BarisNilaiMasal[];
   /** Pertahankan seluruh mata kuliah pada jawaban (bukan hanya lingkup peserta). */
   semua?: boolean;
@@ -184,18 +216,18 @@ export const ubahNilaiUnit = (
     body: JSON.stringify(isian),
   });
 
-export const hapusNilaiUnit = (id: string, semua?: boolean) =>
+export const hapusNilaiUnit = (id: string, semua?: boolean, semesterKe?: number | null) =>
   mintaUnit<MuatanNilai>(`/api/unit/sekolah/nilai/${encodeURIComponent(id)}`, {
     method: "DELETE",
     /* Sertakan penanda lingkup supaya jawabannya memakai daftar mata kuliah yang sama. */
-    body: JSON.stringify({ semua: semua === true }),
+    body: JSON.stringify({ semua: semua === true, semesterKe: semesterKe ?? null }),
   });
 
 /** Terbitkan seluruh nilai yang masih berupa rancangan, lalu beri tahu HP wali. */
-export const terbitkanNilaiUnit = (santriId: string, semua?: boolean) =>
+export const terbitkanNilaiUnit = (santriId: string, semua?: boolean, semesterKe?: number | null) =>
   mintaUnit<MuatanNilai>("/api/unit/sekolah/nilai/terbit", {
     method: "POST",
-    body: JSON.stringify({ santriId, semua: semua === true }),
+    body: JSON.stringify({ santriId, semua: semua === true, semesterKe: semesterKe ?? null }),
   });
 
 export const tambahSetoranTahfidz = (isian: {
