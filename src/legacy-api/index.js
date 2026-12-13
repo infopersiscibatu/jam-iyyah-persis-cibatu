@@ -357,7 +357,7 @@ pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBulanan });
 pasangRuteUnitKelas(app, { tanya });
 /* Data kampus (program studi, dosen, staf) — butuh sesi unit, jadi dipasang setelah penjagaUnit. */
 pasangRuteKampus(app, { tanya });
-/* Absensi wajah kampus: rute publik untuk layar absensi #/absensi/kampus. */
+/* Absensi kampus: rute publik untuk layar absensi #/absensi/kampus. */
 pasangRuteAbsensiKampus(app, { tanya });
 pasangRuteZis(app, { tanya });
 pasangRuteWali(app, { tanya, storage, push, tagihanBulanan });

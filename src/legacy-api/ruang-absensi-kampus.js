@@ -1,28 +1,54 @@
 // @ts-nocheck
 /**
- * Absensi wajah kampus — halaman publik #/absensi/kampus.
+ * Absensi kampus — halaman publik #/absensi/kampus.
  *
- * Halaman itu membuka kamera, menghitung sidik wajah (128 angka) di peramban, lalu
- * mengirim sidiknya ke sini. Server membandingkannya dengan sidik wajah dosen/staf
- * yang tersimpan (menu Dosen & Staf di Admin Kampus) dan mencatat kehadiran sekali
- * sehari. Sidik wajah asli tidak pernah dikirim balik ke peramban.
+ * Absensi dicatat dengan menekan tombol, tanpa pengenalan wajah dan tanpa kamera:
+ * petugas memilih nama pada dua pilihan (Dosen dan Staf), menentukan mode kehadiran
+ * — offline (hadir di kampus) atau online (hadir daring) — lalu menekan Absen.
+ *
+ * Server mencatat sekali sehari per orang. Bila satu nama terdaftar sebagai dosen
+ * sekaligus staf, kehadirannya dicatat pada kedua baris itu, jadi kolom dosen dan
+ * kolom staf pada rekap bulanan sama-sama terisi.
  *
  * Semua rute di bawah publik (tanpa PIN), karena dipakai layar absensi di kampus.
  */
 import __mNama from "./lib/namaOrang.js";
 
-const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
-  /** Jarak maksimum agar dua wajah dianggap orang yang sama (0 = identik). */
-  const BATAS_JARAK = 0.5;
-  const PANJANG_SIDIK = 128;
+/** Mode kehadiran yang dikenal. */
+const MODE_SAH = new Set(["offline", "online"]);
 
+const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
   const satu = async (sql, nilai) => (await tanya(sql, nilai)).rows[0] ?? null;
 
-  /** Sidik wajah dari peramban: larik 128 angka berhingga. */
-  const bacaSidik = (nilai) => {
-    if (!Array.isArray(nilai) || nilai.length !== PANJANG_SIDIK) return null;
-    const angka = nilai.map((x) => Number(x));
-    return angka.every((x) => Number.isFinite(x)) ? angka : null;
+  /* ------------------------------- kolom mode -------------------------------- */
+  /*
+   * Kolom `mode` ditambahkan sendiri saat pertama dipakai, karena skema database di
+   * Lovable Cloud tidak ikut diperbarui lewat repo ini. Aman dijalankan berulang
+   * (`if not exists`). Bila database menolak, absensi tetap berjalan dan kehadiran
+   * dicatat sebagai offline — jawaban server menyertakan `modeTersimpan: false`.
+   */
+  let modeSiap = null;
+  const pastikanMode = async () => {
+    if (modeSiap !== null) return modeSiap;
+    try {
+      await tanya("alter table absensi_kampus add column if not exists mode text");
+      modeSiap = true;
+    } catch {
+      modeSiap = false;
+    }
+    return modeSiap;
+  };
+
+  /** Teks isian yang sudah dirapikan, atau null. */
+  const teks = (nilai) => {
+    const s = String(nilai ?? "").trim();
+    return s ? s : null;
+  };
+
+  /** Mode yang sah: "offline" atau "online". */
+  const bacaMode = (nilai) => {
+    const m = String(nilai ?? "").trim().toLowerCase();
+    return MODE_SAH.has(m) ? m : null;
   };
 
   /** Sebutan peran: ["dosen", "staf"] → "dosen dan staf". */
@@ -33,47 +59,10 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
     return `${unik.slice(0, -1).join(", ")} dan ${unik[unik.length - 1]}`;
   };
 
-  /**
-   * Semua baris dosen/staf di unit ini yang namanya sama dengan orang yang dikenali.
-   *
-   * Satu orang bisa didata dua kali di kampus: sekali di menu Dosen, sekali di menu Staf.
-   * Keduanya punya id sendiri, jadi kehadirannya perlu dicatat pada keduanya. Baris yang
-   * wajahnya dikenali ditaruh paling depan.
-   */
-  const orangSetara = async (unitId, orang) => {
-    const { rows } = await tanya(
-      `select q.jenis, q.id, q.nama
-         from (select 'dosen' as jenis, id, nama from unit_dosen where unit_id = $1
-               union all
-               select 'staf' as jenis, id, nama from unit_staf where unit_id = $1) q`,
-      [unitId],
-    );
-
-    const semua = [];
-    const kunci = (r) => `${r.jenis}:${r.id}`;
-    /* Baris yang dikenali selalu ikut, walau namanya tersimpan berbeda sedikit. */
-    semua.push({ jenis: orang.jenis, id: orang.id, nama: orang.nama });
-    for (const r of rows) {
-      if (kunci(r) === kunci(orang)) continue;
-      if (!__mNama.namaSama(r.nama, orang.nama)) continue;
-      if (semua.some((s) => kunci(s) === kunci(r))) continue;
-      semua.push({ jenis: r.jenis, id: r.id, nama: r.nama });
-    }
-    return semua;
-  };
-
-  const jarakSidik = (a, b) => {
-    if (!Array.isArray(a) || a.length !== b.length) return Infinity;
-    let total = 0;
-    for (let i = 0; i < a.length; i += 1) {
-      const selisih = Number(a[i]) - b[i];
-      total += selisih * selisih;
-    }
-    return Math.sqrt(total);
-  };
-
   const tanggalHariIni = () =>
-    satu("select (now() at time zone 'Asia/Jakarta')::date::text as tanggal, to_char(now() at time zone 'Asia/Jakarta', 'HH24:MI') as jam");
+    satu(
+      "select (now() at time zone 'Asia/Jakarta')::date::text as tanggal, to_char(now() at time zone 'Asia/Jakarta', 'HH24:MI') as jam",
+    );
 
   /** Unit kampus yang dipakai layar absensi: jenjang perguruan tinggi lebih dahulu. */
   const unitKampus = async () =>
@@ -86,18 +75,57 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
         limit 1`,
     )) ?? null;
 
+  /** Daftar dosen & staf kampus ini — isi kedua pilihan pada layar absensi. */
+  const daftarOrang = async (unitId) => {
+    const dosen = await tanya(
+      `select id, nama from unit_dosen where unit_id = $1 order by coalesce(urutan, 0), nama`,
+      [unitId],
+    );
+    const staf = await tanya(`select id, nama from unit_staf where unit_id = $1 order by nama`, [unitId]);
+    return { dosen: dosen.rows, staf: staf.rows };
+  };
+
+  /** Semua orang kampus dalam satu daftar: [{ jenis, id, nama }]. */
+  const ratakan = (orang) => [
+    ...orang.dosen.map((o) => ({ jenis: "dosen", id: o.id, nama: o.nama ?? "" })),
+    ...orang.staf.map((o) => ({ jenis: "staf", id: o.id, nama: o.nama ?? "" })),
+  ];
+
+  /**
+   * Semua baris yang harus dicatat untuk satu orang.
+   *
+   * Satu orang bisa didata dua kali di kampus: sekali di menu Dosen, sekali di menu Staf.
+   * Keduanya punya id sendiri, jadi kehadirannya perlu dicatat pada keduanya. Nama
+   * disamakan dengan aturan lib/namaOrang.js (tanpa gelar, tanda baca, beda huruf).
+   */
+  const orangSetara = (semua, target) => {
+    const hasil = [{ jenis: target.jenis, id: target.id, nama: target.nama }];
+    const kunci = (r) => `${r.jenis}:${r.id}`;
+    for (const r of semua) {
+      if (kunci(r) === kunci(target)) continue;
+      if (!__mNama.namaSama(r.nama, target.nama)) continue;
+      if (hasil.some((s) => kunci(s) === kunci(r))) continue;
+      hasil.push({ jenis: r.jenis, id: r.id, nama: r.nama });
+    }
+    return hasil;
+  };
+
   const barisAbsensi = (r) => ({
     id: String(r.id),
     nama: r.nama ?? "",
     jenis: r.jenis ?? "dosen",
     /** Jam masuk dalam WIB (HH:MM). */
     jam: r.jam ?? "",
-    skor: r.skor === null || r.skor === undefined ? null : Number(r.skor),
+    /** "offline" (hadir di kampus) atau "online" (hadir daring). */
+    mode: r.mode === "online" ? "online" : "offline",
   });
 
+  /** Kehadiran hari ini — yang terbaru di atas. */
   const daftarHariIni = async (unitId) => {
+    const ada = await pastikanMode();
+    const kolom = ada ? "a.mode" : "null::text as mode";
     const { rows } = await tanya(
-      `select a.id, a.nama, a.jenis, a.skor,
+      `select a.id, a.nama, a.jenis, ${kolom},
               to_char(a.masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam
          from absensi_kampus a
         where a.unit_id = $1
@@ -108,34 +136,26 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
     return rows.map(barisAbsensi);
   };
 
-  const ringkasWajah = async (unitId) =>
-    satu(
-      `select
-         (select count(*)::int from unit_dosen where unit_id = $1) as dosen,
-         (select count(*)::int from unit_staf where unit_id = $1) as staf,
-         (select count(*)::int from unit_dosen where unit_id = $1 and wajah is not null) as dosen_wajah,
-         (select count(*)::int from unit_staf where unit_id = $1 and wajah is not null) as staf_wajah`,
-      [unitId],
-    );
-
   /* ------------------------------ halaman absensi ------------------------------ */
 
   app.get("/api/absensi/kampus", async (_req, res) => {
     try {
       const unit = await unitKampus();
       if (!unit) return res.status(404).json({ pesan: "Belum ada unit kampus yang aktif." });
-      const ringkas = await ringkasWajah(unit.id);
+      const ada = await pastikanMode();
+      const orang = await daftarOrang(unit.id);
       const hari = await tanggalHariIni();
       res.json({
         ok: true,
         unit: { id: unit.id, nama: unit.nama },
         tanggal: hari?.tanggal ?? null,
+        /** Pilihan pada dua dropdown layar absensi. */
+        dosen: orang.dosen.map((o) => ({ id: String(o.id), nama: o.nama ?? "" })),
+        staf: orang.staf.map((o) => ({ id: String(o.id), nama: o.nama ?? "" })),
+        terdaftar: { dosen: orang.dosen.length, staf: orang.staf.length },
+        /** false bila kolom mode belum bisa ditambahkan: kehadiran dicatat sebagai offline. */
+        modeTersedia: ada,
         hariIni: await daftarHariIni(unit.id),
-        terdaftar: {
-          dosen: Number(ringkas?.dosen ?? 0),
-          staf: Number(ringkas?.staf ?? 0),
-          berwajah: Number(ringkas?.dosen_wajah ?? 0) + Number(ringkas?.staf_wajah ?? 0),
-        },
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
@@ -147,109 +167,108 @@ const __ekspor = function pasangRuteAbsensiKampus(app, { tanya }) {
       const unit = await unitKampus();
       if (!unit) return res.status(404).json({ pesan: "Belum ada unit kampus yang aktif." });
 
-      const sidik = bacaSidik(req.body?.sidik);
-      if (!sidik) return res.status(400).json({ pesan: "Sidik wajah tidak terbaca. Ulangi pengambilan wajah." });
-
-      const { rows } = await tanya(
-        `select 'dosen' as jenis, id, nama, wajah from unit_dosen where unit_id = $1 and wajah is not null
-         union all
-         select 'staf' as jenis, id, nama, wajah from unit_staf where unit_id = $1 and wajah is not null`,
-        [unit.id],
-      );
-      if (rows.length === 0) {
-        return res.status(400).json({
-          ok: false,
-          cocok: false,
-          pesan: "Belum ada wajah dosen atau staf yang tersimpan. Simpan wajah lebih dahulu pada menu Dosen/Staf di Admin Kampus.",
-        });
+      const mode = bacaMode(req.body?.mode);
+      if (!mode) {
+        return res.status(400).json({ pesan: "Mode kehadiran harus offline (ceklis) atau online." });
       }
 
-      /* Data lama bisa tersimpan sebagai teks JSON; samakan bentuknya lebih dahulu. */
-      const bacaTersimpan = (nilai) => {
-        if (Array.isArray(nilai)) return nilai.map((x) => Number(x));
-        if (typeof nilai === "string") {
-          try {
-            const urai = JSON.parse(nilai);
-            return Array.isArray(urai) ? urai.map((x) => Number(x)) : null;
-          } catch {
-            return null;
-          }
+      const dosenId = teks(req.body?.dosenId);
+      const stafId = teks(req.body?.stafId);
+      if (!dosenId && !stafId) {
+        return res.status(400).json({ pesan: "Pilih minimal satu nama: dosen atau staf." });
+      }
+
+      const orang = await daftarOrang(unit.id);
+      const semua = ratakan(orang);
+
+      /** Orang yang dipilih petugas; divalidasi harus terdaftar di kampus ini. */
+      const pilihan = [];
+      if (dosenId) {
+        const d = orang.dosen.find((o) => String(o.id) === dosenId);
+        if (!d) return res.status(404).json({ pesan: "Dosen itu tidak terdaftar di kampus ini." });
+        pilihan.push({ jenis: "dosen", id: d.id, nama: d.nama ?? "" });
+      }
+      if (stafId) {
+        const s = orang.staf.find((o) => String(o.id) === stafId);
+        if (!s) return res.status(404).json({ pesan: "Staf itu tidak terdaftar di kampus ini." });
+        pilihan.push({ jenis: "staf", id: s.id, nama: s.nama ?? "" });
+      }
+
+      /* Nama yang ada di kedua daftar dicatat pada keduanya — sekali pilih, dua baris. */
+      const sasaran = [];
+      const kunci = (r) => `${r.jenis}:${r.id}`;
+      for (const p of pilihan) {
+        for (const r of orangSetara(semua, p)) {
+          if (!sasaran.some((s) => kunci(s) === kunci(r))) sasaran.push(r);
         }
-        return null;
-      };
-
-      let terbaik = null;
-      for (const baris of rows) {
-        const jarak = jarakSidik(sidik, bacaTersimpan(baris.wajah));
-        if (!terbaik || jarak < terbaik.jarak) terbaik = { baris, jarak };
       }
 
-      if (!terbaik || terbaik.jarak > BATAS_JARAK) {
-        return res.json({
-          ok: true,
-          cocok: false,
-          pesan: "Wajah belum dikenali. Pastikan pencahayaan cukup dan wajah menghadap kamera.",
-        });
-      }
-
-      const orang = terbaik.baris;
-      const skor = Number(terbaik.jarak.toFixed(4));
-
-      /* Catat kehadiran untuk setiap baris bernama sama (dosen sekaligus staf). */
-      const setara = await orangSetara(unit.id, orang);
-      const baru = [];
-      const sudahAda = [];
-      for (const o of setara) {
+      const ada = await pastikanMode();
+      const tercatat = [];
+      const ulang = [];
+      for (const o of sasaran) {
         const masuk = await satu(
-          `insert into absensi_kampus (unit_id, jenis, orang_id, nama, skor)
-           values ($1, $2, $3, $4, $5)
-           on conflict (unit_id, jenis, orang_id, tanggal) do nothing
-           returning id, to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam`,
-          [unit.id, o.jenis, o.id, o.nama, skor],
+          ada
+            ? `insert into absensi_kampus (unit_id, jenis, orang_id, nama, skor, mode)
+               values ($1, $2, $3, $4, null, $5)
+               on conflict (unit_id, jenis, orang_id, tanggal) do nothing
+               returning id, to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam`
+            : `insert into absensi_kampus (unit_id, jenis, orang_id, nama, skor)
+               values ($1, $2, $3, $4, null)
+               on conflict (unit_id, jenis, orang_id, tanggal) do nothing
+               returning id, to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam`,
+          ada ? [unit.id, o.jenis, o.id, o.nama, mode] : [unit.id, o.jenis, o.id, o.nama],
         );
+
         if (masuk) {
-          baru.push({ jenis: o.jenis, jam: masuk.jam ?? "" });
+          tercatat.push({ nama: o.nama, jenis: o.jenis, jam: masuk.jam ?? "", mode: ada ? mode : "offline" });
           continue;
         }
+
         const lama = await satu(
-          `select to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam
+          `select to_char(masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam,
+                  ${ada ? "mode" : "null::text as mode"}
              from absensi_kampus
             where unit_id = $1 and jenis = $2 and orang_id = $3
               and tanggal = (now() at time zone 'Asia/Jakarta')::date`,
           [unit.id, o.jenis, o.id],
         );
-        sudahAda.push({ jenis: o.jenis, jam: lama?.jam ?? "" });
+        ulang.push({
+          nama: o.nama,
+          jenis: o.jenis,
+          jam: lama?.jam ?? "",
+          mode: lama?.mode === "online" ? "online" : "offline",
+        });
       }
 
-      const jenisTercatat = [...new Set(setara.map((o) => o.jenis))];
-      const peran = sebutanPeran(jenisTercatat);
-      const jam = baru[0]?.jam || sudahAda[0]?.jam || "";
+      /* Nama orangnya saja — "Ahmad Fauzi" dan "Ahmad Fauzi, S.Pd." adalah satu orang. */
+      const namaUnik = [];
+      for (const o of sasaran) {
+        if (namaUnik.some((n) => __mNama.namaSama(n, o.nama))) continue;
+        namaUnik.push(o.nama);
+      }
+      const peran = sebutanPeran(sasaran.map((o) => o.jenis));
+      const label = mode === "online" ? "online" : "offline";
+      const jam = tercatat[0]?.jam || ulang[0]?.jam || "";
 
-      if (baru.length === 0) {
-        return res.json({
-          ok: true,
-          cocok: true,
-          sudah: true,
-          nama: orang.nama,
-          jenis: orang.jenis,
-          jenisTercatat,
-          jam,
-          skor,
-          pesan: `${orang.nama} sudah absen hari ini pukul ${jam || "-"} WIB sebagai ${peran}.`,
-        });
+      let pesan;
+      if (tercatat.length === 0) {
+        pesan = `${namaUnik.join(", ")} sudah absen hari ini pukul ${jam || "-"} WIB (${ulang[0]?.mode ?? "offline"}).`;
+      } else if (namaUnik.length === 1) {
+        pesan = `${namaUnik[0]} tercatat ${label} sebagai ${peran} pukul ${jam} WIB.`;
+      } else {
+        pesan = `${namaUnik.join(", ")} tercatat ${label} pukul ${jam} WIB.`;
       }
 
       res.json({
         ok: true,
-        cocok: true,
-        sudah: false,
-        nama: orang.nama,
-        jenis: orang.jenis,
-        jenisTercatat,
+        mode,
+        modeTersimpan: ada,
+        tercatat,
+        ulang,
         jam,
-        skor,
+        pesan,
         hariIni: await daftarHariIni(unit.id),
-        pesan: `Absensi ${orang.nama} tercatat sebagai ${peran} pukul ${jam} WIB.`,
       });
     } catch (e) {
       res.status(500).json({ pesan: e.message });

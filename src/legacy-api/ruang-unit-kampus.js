@@ -222,7 +222,7 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
 
   const daftarDosen = async (unitId) => {
     const { rows } = await tanya(
-      `select d.id, d.nama, d.urutan, (d.wajah is not null) as punya_wajah, d.wajah_dibuat,
+      `select d.id, d.nama, d.urutan,
               coalesce(
                 (select json_agg(json_build_object('id', m.id, 'nama', m.nama) order by m.nama)
                    from unit_dosen_mapel dm
@@ -239,9 +239,6 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
       id: r.id,
       nama: r.nama ?? "",
       mapel: Array.isArray(r.mapel) ? r.mapel : [],
-      /** Sidik wajah tersimpan (menu Dosen → tombol Wajah). */
-      punyaWajah: Boolean(r.punya_wajah),
-      wajahDiperbarui: r.wajah_dibuat ? new Date(r.wajah_dibuat).toISOString() : null,
     }));
   };
 
@@ -387,7 +384,7 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
 
   const daftarStaf = async (unitId) => {
     const { rows } = await tanya(
-      `select id, nama, jabatan, (wajah is not null) as punya_wajah, wajah_dibuat
+      `select id, nama, jabatan
          from unit_staf where unit_id = $1 order by urutan, nama`,
       [unitId],
     );
@@ -395,8 +392,6 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
       id: r.id,
       nama: r.nama ?? "",
       jabatan: r.jabatan ?? "",
-      punyaWajah: Boolean(r.punya_wajah),
-      wajahDiperbarui: r.wajah_dibuat ? new Date(r.wajah_dibuat).toISOString() : null,
     }));
   };
 
@@ -481,96 +476,9 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
     }
   });
 
-  /* ---------------------------------- wajah ---------------------------------- */
-  /* Sidik wajah (128 angka) dari peramban disimpan pada baris dosen/staf, lalu
-     dipakai halaman #/absensi/kampus untuk mengenali wajah saat absen. */
-
-  const PANJANG_SIDIK = 128;
-
-  const bacaSidik = (nilai) => {
-    if (!Array.isArray(nilai) || nilai.length !== PANJANG_SIDIK) return null;
-    const angka = nilai.map((x) => Number(x));
-    return angka.every((x) => Number.isFinite(x)) ? angka : null;
-  };
-
-  const tabelWajah = (jenis) => (jenis === "dosen" ? "unit_dosen" : jenis === "staf" ? "unit_staf" : null);
-
-  /** Daftar terbaru dosen + staf beserta status wajahnya. */
-  const muatanWajah = async (unitId) => {
-    const jenjangId = await jenjangUnit(unitId);
-    return {
-      dosen: await daftarDosen(unitId),
-      staf: await daftarStaf(unitId),
-      mapel: jenjangId ? await daftarMapel(jenjangId) : [],
-    };
-  };
-
-  app.post("/api/unit/kampus/wajah", async (req, res) => {
-    try {
-      const sesi = sekolahWajib(req, res);
-      if (!sesi) return;
-
-      const jenis = String(req.body?.jenis ?? "").trim();
-      const tabel = tabelWajah(jenis);
-      if (!tabel) return res.status(400).json({ pesan: "Jenis pemilik wajah harus dosen atau staf." });
-
-      const sidik = bacaSidik(req.body?.sidik);
-      if (!sidik) {
-        return res.status(400).json({ pesan: "Wajah belum terbaca. Ulangi pengambilan wajah dengan pencahayaan cukup." });
-      }
-
-      const orang = await satu(`select id, nama from ${tabel} where id = $1 and unit_id = $2`, [
-        String(req.body?.id ?? ""),
-        sesi.unit_id,
-      ]);
-      if (!orang) return res.status(404).json({ pesan: "Data tidak ditemukan di kampus ini." });
-
-      await tanya(`update ${tabel} set wajah = $2::text::jsonb, wajah_dibuat = now(), diperbarui = now() where id = $1`, [
-        orang.id,
-        JSON.stringify(sidik),
-      ]);
-
-      res.json({
-        ok: true,
-        ...(await muatanWajah(sesi.unit_id)),
-        pesan: `Wajah ${orang.nama} tersimpan. Sekarang bisa dipakai untuk absensi.`,
-      });
-    } catch (e) {
-      res.status(500).json({ pesan: e.message });
-    }
-  });
-
-  app.delete("/api/unit/kampus/wajah/:jenis/:id", async (req, res) => {
-    try {
-      const sesi = sekolahWajib(req, res);
-      if (!sesi) return;
-
-      const tabel = tabelWajah(String(req.params.jenis ?? "").trim());
-      if (!tabel) return res.status(400).json({ pesan: "Jenis pemilik wajah harus dosen atau staf." });
-
-      const orang = await satu(`select id, nama from ${tabel} where id = $1 and unit_id = $2`, [
-        String(req.params.id ?? ""),
-        sesi.unit_id,
-      ]);
-      if (!orang) return res.status(404).json({ pesan: "Data tidak ditemukan di kampus ini." });
-
-      await tanya(`update ${tabel} set wajah = null, wajah_dibuat = null, diperbarui = now() where id = $1`, [
-        orang.id,
-      ]);
-
-      res.json({
-        ok: true,
-        ...(await muatanWajah(sesi.unit_id)),
-        pesan: `Wajah ${orang.nama} dihapus.`,
-      });
-    } catch (e) {
-      res.status(500).json({ pesan: e.message });
-    }
-  });
-
   /* --------------------------------- absensi --------------------------------- */
   /*
-   * Rekap kehadiran dosen & staf dari layar absensi wajah (#/absensi/kampus).
+   * Rekap kehadiran dosen & staf dari layar absensi (#/absensi/kampus).
    *
    * Disajikan sebagai daftar hadir bulanan seperti di kertas: satu baris untuk setiap
    * dosen/staf, satu kolom untuk setiap tanggal. Kolom yang terisi berarti orang itu
@@ -593,14 +501,14 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
   /** Dosen dan staf kampus — urutan dosen mengikuti menu Dosen, staf menurut nama. */
   const daftarOrang = async (unitId) => {
     const dosen = await tanya(
-      `select id, nama, (wajah is not null) as punya_wajah
+      `select id, nama
          from unit_dosen
         where unit_id = $1
         order by coalesce(urutan, 0), nama`,
       [unitId],
     );
     const staf = await tanya(
-      `select id, nama, (wajah is not null) as punya_wajah
+      `select id, nama
          from unit_staf
         where unit_id = $1
         order by nama`,
@@ -628,24 +536,38 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
     const jumlah = jumlahHari(bulan);
     const orang = await daftarOrang(unitId);
 
-    const { rows } = await tanya(
-      `select a.id::text as id, a.jenis, a.orang_id,
-              extract(day from a.tanggal)::int as tanggal,
-              to_char(a.masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam
-         from absensi_kampus a
-        where a.unit_id = $1
-          and a.tanggal >= $2::date
-          and a.tanggal < ($2::date + interval '1 month')
-        order by a.tanggal, a.masuk`,
-      [unitId, `${bulan}-01`],
-    );
+    /* Kolom `mode` (offline/online) ditambahkan layar absensi saat pertama dipakai.
+       Database yang belum memilikinya tetap bisa dibaca: mode dianggap offline. */
+    const bacaAbsensi = (kolomMode) =>
+      tanya(
+        `select a.id::text as id, a.jenis, a.orang_id, ${kolomMode} as mode,
+                extract(day from a.tanggal)::int as tanggal,
+                to_char(a.masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam
+           from absensi_kampus a
+          where a.unit_id = $1
+            and a.tanggal >= $2::date
+            and a.tanggal < ($2::date + interval '1 month')
+          order by a.tanggal, a.masuk`,
+        [unitId, `${bulan}-01`],
+      );
+
+    let rows;
+    try {
+      ({ rows } = await bacaAbsensi("a.mode"));
+    } catch {
+      ({ rows } = await bacaAbsensi("null::text"));
+    }
 
     /* Kehadiran dikumpulkan per orang: { "3": { id, jam }, "4": { … } } */
     const peta = new Map();
     for (const r of rows) {
       const kunci = `${r.jenis}:${r.orang_id}`;
       const isi = peta.get(kunci) ?? {};
-      isi[String(r.tanggal)] = { id: String(r.id), jam: r.jam ?? "" };
+      isi[String(r.tanggal)] = {
+        id: String(r.id),
+        jam: r.jam ?? "",
+        mode: r.mode === "online" ? "online" : "offline",
+      };
       peta.set(kunci, isi);
     }
 
@@ -655,7 +577,6 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
         return {
           id: String(o.id),
           nama: o.nama ?? "",
-          punyaWajah: Boolean(o.punya_wajah),
           /** Namanya juga terdaftar pada daftar dosen/staf yang lain. */
           ganda: Boolean(o.ganda),
           /** Tanggal (1–31) → catatan kehadiran pada tanggal itu. */
@@ -683,7 +604,8 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
       ringkas: {
         dosen: dosen.length,
         staf: staf.length,
-        berwajah: [...dosen, ...staf].filter((o) => o.punyaWajah).length,
+        /** Catatan kehadiran yang dicatat daring (mode online). */
+        online: rows.filter((r) => r.mode === "online").length,
         hadirDosen: dosen.filter((o) => o.total > 0).length,
         hadirStaf: staf.filter((o) => o.total > 0).length,
         catatan: rows.length,
@@ -705,7 +627,7 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
     }
   });
 
-  /* Menghapus satu catatan kehadiran: dipakai bila wajah orang lain ikut tercatat. */
+  /* Menghapus satu catatan kehadiran: dipakai bila orang lain ikut tercatat. */
   app.delete("/api/unit/kampus/absensi/:id", async (req, res) => {
     try {
       const sesi = sekolahWajib(req, res);
