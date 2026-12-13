@@ -449,19 +449,7 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           `select m.id, m.nama, m.semester
              from mata_pelajaran m
             where m.aktif and m.jenjang_id = $1
-              /* MKU hanya muncul pada prodi yang dipilih di menu Mata Kuliah. */
-              and (
-                $2::text is null
-                or m.jurusan_id = $2
-                or (
-                  m.jurusan_id is null
-                  and (
-                    m.jurusan_ids is null
-                    or m.jurusan_ids = '[]'::jsonb
-                    or m.jurusan_ids @> to_jsonb($2::text)
-                  )
-                )
-              )
+              and ($2::text is null or m.jurusan_id is null or m.jurusan_id = $2)
             order by m.semester nulls last, m.nama`,
           [w.jenjang_id, prodi?.id ?? null],
         );
