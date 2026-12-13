@@ -47,7 +47,8 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
               s.program, s.asal_sekolah, s.alamat, s.tempat_lahir, s.tanggal_lahir, s.email, s.tahun_masuk,
               s.jenjang_id,
               (select m.url from media m where m.id = s.foto_media_id) as foto_url,
-              u.nama as unit_nama, coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
+              u.nama as unit_nama, u.logo_url as unit_logo,
+              coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
               coalesce(j.singkatan, j.nama, '') as jenjang,
               j.slug as jenjang_slug, j.nama as jenjang_nama,
               (select p.nama from jurusan p where p.jenjang_id = s.jenjang_id and p.slug = s.program) as program_nama,
@@ -89,6 +90,8 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
     waliNama: w.wali_nama ?? "",
     waliTelepon: w.wali_telepon ?? "",
     sekolah: w.unit_nama ?? "",
+    /* Logo sekolah/kampus untuk kop kartu hasil studi di portal wali. */
+    logo: w.unit_logo ?? "",
     jenjang: w.jenjang ?? "",
     asalSekolah: w.asal_sekolah ?? "",
     alamat: w.alamat ?? "",
@@ -113,7 +116,8 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
                 s.program, s.asal_sekolah, s.alamat, s.tempat_lahir, s.tanggal_lahir, s.email, s.tahun_masuk,
                 s.jenjang_id,
                 (select m.url from media m where m.id = s.foto_media_id) as foto_url,
-                u.nama as unit_nama, coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
+                u.nama as unit_nama, u.logo_url as unit_logo,
+              coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
                 coalesce(j.singkatan, j.nama, '') as jenjang,
                 j.slug as jenjang_slug, j.nama as jenjang_nama,
                 (select p.nama from jurusan p where p.jenjang_id = s.jenjang_id and p.slug = s.program) as program_nama,
@@ -445,7 +449,19 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           `select m.id, m.nama, m.semester
              from mata_pelajaran m
             where m.aktif and m.jenjang_id = $1
-              and ($2::text is null or m.jurusan_id is null or m.jurusan_id = $2)
+              /* MKU hanya muncul pada prodi yang dipilih di menu Mata Kuliah. */
+              and (
+                $2::text is null
+                or m.jurusan_id = $2
+                or (
+                  m.jurusan_id is null
+                  and (
+                    m.jurusan_ids is null
+                    or m.jurusan_ids = '[]'::jsonb
+                    or m.jurusan_ids @> to_jsonb($2::text)
+                  )
+                )
+              )
             order by m.semester nulls last, m.nama`,
           [w.jenjang_id, prodi?.id ?? null],
         );
