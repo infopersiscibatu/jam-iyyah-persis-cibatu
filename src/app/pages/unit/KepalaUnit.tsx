@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../components/Icons";
 import { useProfil } from "../../lib/profil";
-import { keluarUnit } from "../../lib/sesiUnit";
+import { keluarUnit, useSesiUnit } from "../../lib/sesiUnit";
 
 export type MenuUnit = {
   id: string;
@@ -37,6 +37,10 @@ export default function KepalaUnit({
   onLihatSitus?: () => void;
 }) {
   const { identitas } = useProfil();
+  const { sesi } = useSesiUnit();
+  /* Logo sekolah menggantikan logo lembaga bila sudah diunggah di menu Sekolah. */
+  const logo = sesi?.unit?.logo?.trim() || identitas.logo;
+  const altLogo = sesi?.unit?.nama ?? identitas.logoAlt;
   const [terbuka, setTerbuka] = useState(false);
   const [akun, setAkun] = useState(false);
   /* Kelompok menu terbuka sejak awal; daftar ini mencatat kelompok yang ditutup petugas. */
@@ -104,9 +108,14 @@ export default function KepalaUnit({
           </button>
 
           <div className="min-w-0 flex-1 text-center">
-            <p className="text-[9px] font-semibold tracking-[0.16em] text-gold-300 uppercase">{label}</p>
+            <p className="text-[9px] font-semibold tracking-[0.16em] text-gold-300 uppercase">
+              {label}
+            </p>
             <p className="mt-0.5 truncate text-[12.5px] leading-tight font-bold">{namaSekolah}</p>
-            <p data-testid="unit-judul-menu" className="truncate text-[9px] leading-tight text-white/60">
+            <p
+              data-testid="unit-judul-menu"
+              className="truncate text-[9px] leading-tight text-white/60"
+            >
               {judulMenu}
               {jenjang ? ` · ${jenjang}` : ""}
             </p>
@@ -126,7 +135,12 @@ export default function KepalaUnit({
               }}
               className="grid h-10 w-10 place-items-center rounded-xl bg-white/[0.12] transition active:scale-95"
             >
-              <img src={identitas.logo} alt="" className="h-[26px] w-[26px] object-contain" draggable={false} />
+              <img
+                src={logo}
+                alt={altLogo}
+                className="h-[26px] w-[26px] object-contain"
+                draggable={false}
+              />
             </button>
 
             {akun ? (
@@ -138,10 +152,19 @@ export default function KepalaUnit({
                 className="fade-in absolute top-[calc(100%+10px)] right-0 w-[230px] overflow-hidden rounded-2xl border border-black/[0.08] bg-white text-left shadow-[0_22px_48px_-22px_rgba(7,51,39,0.6)]"
               >
                 <div className="flex items-center gap-2.5 border-b border-black/[0.07] px-3.5 py-3">
-                  <img src={identitas.logo} alt="" className="h-8 w-8 shrink-0 object-contain" draggable={false} />
+                  <img
+                    src={logo}
+                    alt={altLogo}
+                    className="h-8 w-8 shrink-0 object-contain"
+                    draggable={false}
+                  />
                   <div className="min-w-0">
-                    <p className="text-[9px] font-semibold tracking-[0.14em] text-gold-600 uppercase">{label}</p>
-                    <p className="truncate text-[11px] leading-tight font-semibold text-ink-900">{namaSekolah}</p>
+                    <p className="text-[9px] font-semibold tracking-[0.14em] text-gold-600 uppercase">
+                      {label}
+                    </p>
+                    <p className="truncate text-[11px] leading-tight font-semibold text-ink-900">
+                      {namaSekolah}
+                    </p>
                   </div>
                 </div>
                 <button
@@ -188,10 +211,19 @@ export default function KepalaUnit({
             className="fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[84%] flex-col overflow-y-auto bg-white px-4 py-5 shadow-2xl"
           >
             <div className="flex items-center gap-2.5 border-b border-black/[0.07] pb-4">
-              <img src={identitas.logo} alt="" className="h-9 w-9 shrink-0 object-contain" draggable={false} />
+              <img
+                src={logo}
+                alt={altLogo}
+                className="h-9 w-9 shrink-0 object-contain"
+                draggable={false}
+              />
               <div className="min-w-0">
-                <p className="text-[9px] font-semibold tracking-[0.14em] text-gold-600 uppercase">{label}</p>
-                <p className="truncate text-[12px] leading-tight font-bold text-persis-900">{namaSekolah}</p>
+                <p className="text-[9px] font-semibold tracking-[0.14em] text-gold-600 uppercase">
+                  {label}
+                </p>
+                <p className="truncate text-[12px] leading-tight font-bold text-persis-900">
+                  {namaSekolah}
+                </p>
               </div>
             </div>
 
@@ -222,7 +254,9 @@ export default function KepalaUnit({
                         className={`h-[16px] w-[16px] shrink-0 ${aktif ? "text-gold-300" : "text-gold-600"}`}
                       />
                       <span className="min-w-0 flex-1 truncate">{m.label}</span>
-                      {aktif ? <Icon name="check" className="h-[14px] w-[14px] shrink-0 text-gold-300" /> : null}
+                      {aktif ? (
+                        <Icon name="check" className="h-[14px] w-[14px] shrink-0 text-gold-300" />
+                      ) : null}
                     </button>
                   );
                 };
@@ -241,7 +275,9 @@ export default function KepalaUnit({
                       aria-expanded={dibuka}
                       onClick={() => bukaTutupGrup(nama)}
                       className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[12px] font-bold transition ${
-                        adaAktif && !dibuka ? "bg-cream-100 text-persis-900" : "text-persis-900 hover:bg-cream-50"
+                        adaAktif && !dibuka
+                          ? "bg-cream-100 text-persis-900"
+                          : "text-persis-900 hover:bg-cream-50"
                       }`}
                     >
                       <Icon name="clipboard" className="h-[16px] w-[16px] shrink-0 text-gold-600" />
@@ -252,7 +288,9 @@ export default function KepalaUnit({
                         style={{ transform: dibuka ? "rotate(90deg)" : undefined }}
                       />
                     </button>
-                    {dibuka ? <div className="space-y-1.5">{e.menu.map((m) => tombolMenu(m, true))}</div> : null}
+                    {dibuka ? (
+                      <div className="space-y-1.5">{e.menu.map((m) => tombolMenu(m, true))}</div>
+                    ) : null}
                   </div>
                 );
               })}

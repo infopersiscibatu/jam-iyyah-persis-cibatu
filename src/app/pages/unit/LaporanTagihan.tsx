@@ -114,7 +114,11 @@ export default function LaporanTagihan() {
     if (!dipilih) return;
     setMemuat(true);
     try {
-      const jawab = await laporanKategoriTU(dipilih.id, { tahun: tahun ?? undefined, cari: kataKunci, saring });
+      const jawab = await laporanKategoriTU(dipilih.id, {
+        tahun: tahun ?? undefined,
+        cari: kataKunci,
+        saring,
+      });
       setLaporan(jawab);
       setGalat(null);
       /* Tahun yang dipakai layanan dicatat, supaya tahun pada pemilih ikut menyesuaikan. */
@@ -166,15 +170,17 @@ export default function LaporanTagihan() {
         judul: dipilih?.nama ?? laporan.kategori.nama,
         unit: sesi?.unit?.nama ?? "PC PERSIS Cibatu",
         keterangan: kataKunci ? `disaring “${kataKunci}”` : undefined,
-        /* Kop berkas: logo dan nama badan dari identitas situs. */
-        logo: identitas.logo,
+        /* Kop berkas: logo sekolah bila sudah diunggah, kalau tidak logo lembaga. */
+        logo: sesi?.unit?.logo?.trim() || identitas.logo,
         badan: "PC PERSIS Cibatu",
         wilayah: identitas.wilayahLengkap,
       };
       if (jenis === "excel") await unduhLaporanExcel(laporan, opsi);
       else await unduhLaporanPdf(laporan, opsi);
     } catch (e) {
-      setGalatEkspor(e instanceof Error ? e.message : "Berkasnya belum bisa dibuat. Coba lagi sebentar.");
+      setGalatEkspor(
+        e instanceof Error ? e.message : "Berkasnya belum bisa dibuat. Coba lagi sebentar.",
+      );
     } finally {
       setSibuk(null);
     }
@@ -197,12 +203,17 @@ export default function LaporanTagihan() {
           {memuatPilihan && pilihan.length === 0 ? (
             <KerangkaDaftar baris={4} className="mt-3" />
           ) : galatPilihan ? (
-            <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galatPilihan}</p>
+            <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">
+              {galatPilihan}
+            </p>
           ) : pilihan.length === 0 ? (
-            <p data-testid="tu-laporan-kosong" className="mt-3 text-justify text-[11px] leading-relaxed text-ink-400">
-              Belum ada laporan yang bisa dibuka pada {istilah.unit} ini. Buat dahulu kategori tagihannya di menu
-              Kategori — misalnya {istilah.iuran} Bulanan atau Almamater — lalu tagihannya di menu Tagihan{" "}
-              {istilah.iuran}.
+            <p
+              data-testid="tu-laporan-kosong"
+              className="mt-3 text-justify text-[11px] leading-relaxed text-ink-400"
+            >
+              Belum ada laporan yang bisa dibuka pada {istilah.unit} ini. Buat dahulu kategori
+              tagihannya di menu Kategori — misalnya {istilah.iuran} Bulanan atau Almamater — lalu
+              tagihannya di menu Tagihan {istilah.iuran}.
             </p>
           ) : (
             <ul className="mt-3 space-y-2">
@@ -215,10 +226,14 @@ export default function LaporanTagihan() {
                   >
                     <span className="min-w-0 flex-1 px-3.5 py-2.5">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11.5px] leading-snug font-semibold text-ink-900">{p.nama}</span>
+                        <span className="text-[11.5px] leading-snug font-semibold text-ink-900">
+                          {p.nama}
+                        </span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                            p.tipe === "bulanan" ? "bg-pastelgold text-gold-700" : "bg-cream-100 text-ink-600"
+                            p.tipe === "bulanan"
+                              ? "bg-pastelgold text-gold-700"
+                              : "bg-cream-100 text-ink-600"
                           }`}
                         >
                           {p.tipe === "bulanan" ? "Bulanan" : "Sekali bayar"}
@@ -310,17 +325,25 @@ export default function LaporanTagihan() {
 
         {galatEkspor ? <p className="mt-1.5 text-[10px] text-rose-700">{galatEkspor}</p> : null}
 
-        <h2 className="mt-2.5 font-header text-[14px] leading-tight font-extrabold text-ink-900">{dipilih.nama}</h2>
+        <h2 className="mt-2.5 font-header text-[14px] leading-tight font-extrabold text-ink-900">
+          {dipilih.nama}
+        </h2>
         <p className="mt-1 text-[10px] text-ink-400">
-          {dipilih.tipe === "bulanan" ? `Tagihan bulanan${laporan?.bulanan ? ` · tahun ${laporan.tahun}` : ""}` : "Sekali bayar"}
-          {dipilih.nominal > 0 ? ` · ${rupiah(dipilih.nominal)}${dipilih.tipe === "bulanan" ? " per bulan" : ""}` : ""}
+          {dipilih.tipe === "bulanan"
+            ? `Tagihan bulanan${laporan?.bulanan ? ` · tahun ${laporan.tahun}` : ""}`
+            : "Sekali bayar"}
+          {dipilih.nominal > 0
+            ? ` · ${rupiah(dipilih.nominal)}${dipilih.tipe === "bulanan" ? " per bulan" : ""}`
+            : ""}
           {dipilih.tipe === "bulanan" ? "" : ` · tahun ${laporan?.tahun ?? ""}`}
         </p>
 
         {/* Pemilih tahun: hanya perlu bila tagihannya sudah lebih dari satu tahun. */}
         {laporan?.bulanan && laporan.tahunPilihan.length > 1 ? (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[9px] font-bold tracking-[0.08em] text-ink-400 uppercase">Tahun</span>
+            <span className="text-[9px] font-bold tracking-[0.08em] text-ink-400 uppercase">
+              Tahun
+            </span>
             {laporan.tahunPilihan.map((th) => (
               <button
                 key={th}
@@ -328,7 +351,9 @@ export default function LaporanTagihan() {
                 data-testid={`tu-laporan-tahun-${th}`}
                 onClick={() => setTahun(th)}
                 className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
-                  laporan.tahun === th ? "bg-persis-900 text-white" : "border border-black/[0.1] text-persis-900"
+                  laporan.tahun === th
+                    ? "bg-persis-900 text-white"
+                    : "border border-black/[0.1] text-persis-900"
                 }`}
               >
                 {th}
@@ -354,7 +379,9 @@ export default function LaporanTagihan() {
                 data-testid={`tu-laporan-saring-${s.id}`}
                 onClick={() => setSaring(s.id)}
                 className={`rounded-full px-3 py-1.5 text-[10.5px] font-semibold transition ${
-                  saring === s.id ? "bg-persis-900 text-white" : "border border-black/[0.1] text-persis-900"
+                  saring === s.id
+                    ? "bg-persis-900 text-white"
+                    : "border border-black/[0.1] text-persis-900"
                 }`}
               >
                 {s.label}
@@ -362,7 +389,8 @@ export default function LaporanTagihan() {
             ))}
             {laporan ? (
               <span className="ml-auto text-[10px] text-ink-400">
-                {laporan.ringkasan.peserta} {laporan.sebutan} · {laporan.ringkasan.menunggak} menunggak
+                {laporan.ringkasan.peserta} {laporan.sebutan} · {laporan.ringkasan.menunggak}{" "}
+                menunggak
               </span>
             ) : null}
           </div>
@@ -371,20 +399,47 @@ export default function LaporanTagihan() {
         {/* Angka ringkas laporan. */}
         {ringkasan ? (
           <dl className="mt-3 grid grid-cols-3 gap-2">
-            <div data-testid="tu-laporan-ringkas-ditagih" className="rounded-xl border border-black/[0.08] bg-white p-2.5">
-              <dt className="text-[8.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Ditagihkan</dt>
-              <dd className="mt-1 text-[12px] leading-none font-extrabold text-ink-900">{rupiahSingkat(ringkasan.ditagih)}</dd>
-              <dd className="mt-1 text-[8.5px] text-ink-400">{ringkasan.peserta} {laporan?.sebutan ?? istilah.sebutanKecil}</dd>
+            <div
+              data-testid="tu-laporan-ringkas-ditagih"
+              className="rounded-xl border border-black/[0.08] bg-white p-2.5"
+            >
+              <dt className="text-[8.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">
+                Ditagihkan
+              </dt>
+              <dd className="mt-1 text-[12px] leading-none font-extrabold text-ink-900">
+                {rupiahSingkat(ringkasan.ditagih)}
+              </dd>
+              <dd className="mt-1 text-[8.5px] text-ink-400">
+                {ringkasan.peserta} {laporan?.sebutan ?? istilah.sebutanKecil}
+              </dd>
             </div>
-            <div data-testid="tu-laporan-ringkas-lunas" className="rounded-xl border border-persis-900/25 bg-persis-900 p-2.5 text-white">
-              <dt className="text-[8.5px] font-bold tracking-[0.06em] text-gold-300 uppercase">Total lunas</dt>
-              <dd className="mt-1 text-[12px] leading-none font-extrabold">{rupiahSingkat(ringkasan.lunas)}</dd>
-              <dd className="mt-1 text-[8.5px] text-white/70">{ringkasan.sudahLunas} sudah lunas penuh</dd>
+            <div
+              data-testid="tu-laporan-ringkas-lunas"
+              className="rounded-xl border border-persis-900/25 bg-persis-900 p-2.5 text-white"
+            >
+              <dt className="text-[8.5px] font-bold tracking-[0.06em] text-gold-300 uppercase">
+                Total lunas
+              </dt>
+              <dd className="mt-1 text-[12px] leading-none font-extrabold">
+                {rupiahSingkat(ringkasan.lunas)}
+              </dd>
+              <dd className="mt-1 text-[8.5px] text-white/70">
+                {ringkasan.sudahLunas} sudah lunas penuh
+              </dd>
             </div>
-            <div data-testid="tu-laporan-ringkas-tunggakan" className="rounded-xl border border-black/[0.08] bg-pastelrose p-2.5">
-              <dt className="text-[8.5px] font-bold tracking-[0.06em] text-rose-700 uppercase">Sisa tunggakan</dt>
-              <dd className="mt-1 text-[12px] leading-none font-extrabold text-rose-700">{rupiahSingkat(ringkasan.tunggakan)}</dd>
-              <dd className="mt-1 text-[8.5px] text-ink-600">{ringkasan.menunggak} masih menunggak</dd>
+            <div
+              data-testid="tu-laporan-ringkas-tunggakan"
+              className="rounded-xl border border-black/[0.08] bg-pastelrose p-2.5"
+            >
+              <dt className="text-[8.5px] font-bold tracking-[0.06em] text-rose-700 uppercase">
+                Sisa tunggakan
+              </dt>
+              <dd className="mt-1 text-[12px] leading-none font-extrabold text-rose-700">
+                {rupiahSingkat(ringkasan.tunggakan)}
+              </dd>
+              <dd className="mt-1 text-[8.5px] text-ink-600">
+                {ringkasan.menunggak} masih menunggak
+              </dd>
             </div>
           </dl>
         ) : null}
@@ -394,7 +449,10 @@ export default function LaporanTagihan() {
         ) : galat ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : baris.length === 0 ? (
-          <p data-testid="tu-laporan-tabel-kosong" className="mt-3 text-justify text-[11px] leading-relaxed text-ink-400">
+          <p
+            data-testid="tu-laporan-tabel-kosong"
+            className="mt-3 text-justify text-[11px] leading-relaxed text-ink-400"
+          >
             {kataKunci
               ? `Tidak ada ${istilah.sebutanKecil} yang cocok dengan pencarian pada laporan ini.`
               : `Belum ada ${istilah.sebutanKecil} yang bisa dimasukkan ke laporan ini. Pastikan datanya sudah diisi di menu Sekolah.`}
@@ -463,7 +521,10 @@ export default function LaporanTagihan() {
                         const c = b.sel[k.kunci];
                         const status: StatusSelLaporan = c ? c.status : "kosong";
                         return (
-                          <td key={k.kunci} className="border-b border-black/[0.05] bg-white px-1 py-1.5 text-center">
+                          <td
+                            key={k.kunci}
+                            className="border-b border-black/[0.05] bg-white px-1 py-1.5 text-center"
+                          >
                             <span
                               title={`${b.nama} · ${k.keterangan}: ${LABEL_SEL[status]}${
                                 c && c.nominal > 0 ? ` ${rupiah(c.nominal)}` : ""
@@ -476,9 +537,7 @@ export default function LaporanTagihan() {
                         );
                       })}
 
-                      <td
-                        className="border-b border-l border-black/[0.05] bg-white px-1.5 py-2 text-right align-middle text-[10px] font-semibold text-persis-900"
-                      >
+                      <td className="border-b border-l border-black/[0.05] bg-white px-1.5 py-2 text-right align-middle text-[10px] font-semibold text-persis-900">
                         {b.lunas > 0 ? rupiahSingkat(b.lunas) : "—"}
                         <span className="mt-0.5 hidden text-[8.5px] font-normal text-ink-400 sm:block">
                           {b.jumlahLunas} {satuanKolom} lunas
@@ -520,9 +579,7 @@ export default function LaporanTagihan() {
                         </td>
                       );
                     })}
-                    <td
-                      className="sticky bottom-0 z-20 border-t border-l border-black/[0.08] bg-cream-100 px-1.5 py-2 text-right text-[10px] font-extrabold text-persis-900"
-                    >
+                    <td className="sticky bottom-0 z-20 border-t border-l border-black/[0.08] bg-cream-100 px-1.5 py-2 text-right text-[10px] font-extrabold text-persis-900">
                       {ringkasan ? rupiahSingkat(ringkasan.lunas) : "—"}
                     </td>
                     <td
@@ -530,7 +587,9 @@ export default function LaporanTagihan() {
                         ringkasan && ringkasan.tunggakan > 0 ? "text-rose-700" : "text-ink-400"
                       }`}
                     >
-                      {ringkasan && ringkasan.tunggakan > 0 ? rupiahSingkat(ringkasan.tunggakan) : "—"}
+                      {ringkasan && ringkasan.tunggakan > 0
+                        ? rupiahSingkat(ringkasan.tunggakan)
+                        : "—"}
                     </td>
                   </tr>
                 </tfoot>
@@ -550,14 +609,15 @@ export default function LaporanTagihan() {
               <span>– belum ditagihkan</span>
             </p>
             <p className="mt-1 text-[9.5px] text-ink-400">
-              Geser tabelnya ke samping untuk melihat bulan lain, total lunas, dan sisa tunggakan sekaligus. Yang
-              tetap di tempat hanya kolom nama. Angka total mengikuti tahun (kolom) yang sedang ditampilkan.
+              Geser tabelnya ke samping untuk melihat bulan lain, total lunas, dan sisa tunggakan
+              sekaligus. Yang tetap di tempat hanya kolom nama. Angka total mengikuti tahun (kolom)
+              yang sedang ditampilkan.
             </p>
 
             {laporan?.penuh ? (
               <p className="mt-2 text-justify text-[10px] leading-relaxed text-ink-600">
-                Laporan ini memuat lebih dari 500 nama; yang tampil hanya 500 nama pertama. Pakai pencarian untuk
-                mempersempitnya.
+                Laporan ini memuat lebih dari 500 nama; yang tampil hanya 500 nama pertama. Pakai
+                pencarian untuk mempersempitnya.
               </p>
             ) : null}
           </>

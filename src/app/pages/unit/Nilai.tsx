@@ -898,7 +898,8 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
               ? `${t.tingkat} ${nomor ?? "-"}`
               : `Seluruh ${t.tingkat.toLowerCase()} 1–8`,
           unit: sesi?.unit?.nama ?? "PC PERSIS Cibatu",
-          logo: identitas.logo,
+          /* Kop berkas: logo sekolah bila sudah diunggah, kalau tidak logo lembaga. */
+          logo: sesi?.unit?.logo?.trim() || identitas.logo,
           badan: "PC PERSIS Cibatu",
           wilayah: identitas.wilayahLengkap,
           judul: "Kartu Hasil Studi",
