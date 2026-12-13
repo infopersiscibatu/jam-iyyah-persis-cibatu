@@ -774,7 +774,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
    */
   const santriMilikUnit = async (sesi, santriId, res) => {
     const s = await satu(
-      `select s.id, s.nama, s.kelas, s.unit_id, s.jenjang_id, s.status,
+      `select s.id, s.nama, s.kelas, s.program, s.unit_id, s.jenjang_id, s.status,
               u.nama as unit_nama,
               coalesce(j.singkatan, j.nama, '') as jenjang, j.slug as jenjang_slug, j.nama as jenjang_nama
          from santri s
@@ -798,6 +798,69 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     if (!ta) return "";
     return [ta.semester, ta.nama].filter(Boolean).join(" ").trim();
   };
+
+  /**
+   * Semester seorang peserta dibaca dari kelasnya (menu Kelas).
+   *
+   * Di kampus, kelas diisi angka semester ("1", "2", …) sehingga kelas "1" berarti
+   * mahasiswa itu sedang menempuh semester 1. Nama kelas lain yang memuat angka
+   * (mis. "PAI 3A") terbaca sebagai semester 3. Nama kelas tanpa angka 1–8 dianggap
+   * tidak memakai semester, dan semester itu memang hanya dipakai jenjang kampus.
+   */
+  const semesterDariKelas = (kelas) => {
+    for (const bagian of String(kelas ?? "").match(/\d+/g) ?? []) {
+      const n = Number.parseInt(bagian, 10);
+      if (n >= 1 && n <= 8) return n;
+    }
+    return null;
+  };
+
+  /** Jenjang perguruan tinggi — satu-satunya jenjang yang memakai semester & prodi. */
+  const jenjangKampus = (s) => {
+    const slug = String(s?.jenjang_slug ?? "").trim().toLowerCase();
+    return slug === "pt" || /tinggi|kampus/i.test(String(s?.jenjang_nama ?? ""));
+  };
+
+  /** Program studi seorang mahasiswa, dibaca dari kolom program pada data peserta. */
+  const prodiSantri = async (jenjangId, program) => {
+    const kunci = String(program ?? "").trim();
+    if (!jenjangId || !kunci) return null;
+    const r = await satu(
+      `select id, nama from jurusan
+        where jenjang_id = $1
+          and (lower(slug) = lower($2) or lower(singkatan) = lower($2) or lower(nama) = lower($2))
+        limit 1`,
+      [jenjangId, kunci],
+    );
+    return r ? { id: r.id, nama: r.nama ?? "" } : null;
+  };
+
+  /**
+   * Lingkup mata kuliah satu peserta.
+   *
+   * Mata kuliah dikelompokkan menurut semester dan program studi pada menu Mata
+   * Kuliah, sedangkan semester & program studi mahasiswa dibaca dari kelas dan
+   * programnya pada menu Kelas. Menu Nilai memakai lingkup ini supaya pilihan mata
+   * kuliahnya hanya yang sesuai semester & prodi mahasiswa tersebut, bukan seluruh
+   * mata kuliah jenjang. `saring` menyala hanya pada jenjang kampus; pada sekolah
+   * dan madrasah daftarnya tetap seperti sebelumnya.
+   */
+  const lingkupNilai = async (s, semua = false) => {
+    const kampus = jenjangKampus(s);
+    const semester = kampus ? semesterDariKelas(s.kelas) : null;
+    const prodi = kampus ? await prodiSantri(s.jenjang_id, s.program) : null;
+    return {
+      kampus,
+      semua: semua === true,
+      saring: kampus && semua !== true,
+      kelas: s.kelas ?? "",
+      semester,
+      prodi,
+    };
+  };
+
+  /** Penanda "tampilkan semua mata kuliah" dari badan permintaan. */
+  const semuaDiminta = (body) => body?.semua === true || String(body?.semua ?? "") === "1";
 
   const nilaiSah = (nilai) => {
     const n = Number(String(nilai ?? "").replace(",", "."));
@@ -877,8 +940,14 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     terbitPada: r.terbit_pada ? new Date(r.terbit_pada).toISOString() : null,
   });
 
-  /** Seluruh nilai & catatan tahfidz satu siswa, termasuk yang belum diterbitkan. */
-  const muatanNilai = async (s) => {
+  /**
+   * Seluruh nilai & catatan tahfidz satu peserta, termasuk yang belum diterbitkan.
+   *
+   * `semua` dipakai bila petugas sengaja membuka seluruh mata kuliah — mis. untuk
+   * memperbaiki nilai semester lama. Tanpa itu, pilihan mata kuliah mengikuti lingkup
+   * semester & program studi peserta tersebut.
+   */
+  const muatanNilai = async (s, semua = false) => {
     const nilai = await tanya(
       `select n.id, n.mapel_id, n.semester, n.nilai, n.predikat, n.terbit, n.terbit_pada, n.diperbarui,
               m.nama as mapel
@@ -888,12 +957,27 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         order by m.nama`,
       [s.id],
     );
-    /* Hanya mata pelajaran yang terdaftar pada jenjang unit ini (menu Mata Pelajaran). */
+    /*
+     * Hanya mata pelajaran/mata kuliah yang terdaftar pada jenjang unit ini (menu Mata
+     * Pelajaran/Mata Kuliah). Pada jenjang kampus, daftarnya dipersempit ke semester dan
+     * program studi peserta — dibaca dari kelas & programnya pada menu Kelas — supaya
+     * menu Nilai tidak memuat seluruh mata kuliah jenjang. Mata kuliah yang belum punya
+     * semester/prodi (data lama) dan MKU (tanpa prodi) tetap ditampilkan.
+     */
+    const lingkup = await lingkupNilai(s, semua);
     const mapel = await tanya(
-      `select id, nama from mata_pelajaran
-        where aktif and jenjang_id = $1
-        order by kelompok nulls last, nama`,
-      [s.jenjang_id],
+      `select m.id, m.nama, m.semester, m.kelompok, j.nama as jurusan_nama
+         from mata_pelajaran m
+         left join jurusan j on j.id = m.jurusan_id
+        where m.aktif and m.jenjang_id = $1
+          and ($2::smallint is null or m.semester is null or m.semester = $2)
+          and ($3::text is null or m.jurusan_id is null or m.jurusan_id = $3)
+        order by m.semester nulls last, m.kelompok nulls last, m.nama`,
+      [
+        s.jenjang_id,
+        lingkup.saring ? lingkup.semester : null,
+        lingkup.saring ? (lingkup.prodi?.id ?? null) : null,
+      ],
     );
     const setoran = await tanya(
       `select id, tanggal, juz, surah, ayat_mulai, ayat_selesai, materi, jenis, penilai, nilai, catatan, terbit, terbit_pada
@@ -913,7 +997,16 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         kelas: s.kelas ?? "",
         jenjang: s.jenjang ?? "",
       },
-      mapel: mapel.rows.map((m) => ({ id: m.id, nama: m.nama })),
+      /* Pilihan mata kuliah pada menu Nilai, sudah mengikuti lingkup peserta ini. */
+      mapel: mapel.rows.map((m) => ({
+        id: m.id,
+        nama: m.nama,
+        /* Semester mata kuliah (0 bila tidak dipakai), dipakai sebagai keterangan pilihan. */
+        semester: angka(m.semester),
+        /* Program studi pemilik mata kuliah; kosong untuk MKU dan jenjang tanpa prodi. */
+        jurusan: m.jurusan_nama ?? "",
+      })),
+      lingkup,
       nilai: daftarNilai,
       /* Tahfidz hanya berisi catatan setoran; capaian/target tidak dipakai lagi. */
       tahfidz: { setoran: daftarSetoran },
@@ -952,7 +1045,9 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       if (!sesi) return;
       const s = await santriMilikUnit(sesi, req.params.santriId, res);
       if (!s) return;
-      res.json({ ok: true, semesterBerjalan: await semesterBerjalan(), ...(await muatanNilai(s)) });
+      /* `semua=1` membuka seluruh mata kuliah, bukan hanya lingkup semester & prodi peserta. */
+      const semua = String(req.query?.semua ?? "") === "1";
+      res.json({ ok: true, semesterBerjalan: await semesterBerjalan(), ...(await muatanNilai(s, semua)) });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -989,7 +1084,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       res.json({
         ok: true,
-        ...(await muatanNilai(s)),
+        ...(await muatanNilai(s, semuaDiminta(req.body))),
         pesan: `Nilai ${mapel.nama} untuk ${s.nama} disimpan. Tekan Terbitkan nilai agar tampil di portal wali.`,
       });
     } catch (e) {
@@ -1025,7 +1120,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       res.json({
         ok: true,
-        ...(await muatanNilai(s)),
+        ...(await muatanNilai(s, semuaDiminta(req.body))),
         pesan: "Nilai diperbarui dan perlu diterbitkan kembali agar perubahan tampil di portal wali.",
       });
     } catch (e) {
@@ -1047,7 +1142,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       if (!s) return;
 
       await tanya("delete from nilai where id = $1", [baris.id]);
-      res.json({ ok: true, ...(await muatanNilai(s)), pesan: "Nilai dihapus." });
+      res.json({ ok: true, ...(await muatanNilai(s, semuaDiminta(req.body))), pesan: "Nilai dihapus." });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -1069,7 +1164,12 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       );
       const jumlah = hasil.rowCount ?? 0;
       if (jumlah === 0) {
-        return res.json({ ok: true, jumlah: 0, ...(await muatanNilai(s)), pesan: "Tidak ada nilai baru untuk diterbitkan." });
+        return res.json({
+          ok: true,
+          jumlah: 0,
+          ...(await muatanNilai(s, semuaDiminta(req.body))),
+          pesan: "Tidak ada nilai baru untuk diterbitkan.",
+        });
       }
 
       /* Wali diberi tahu nilai mana yang sudah terbit, lengkap dengan nama peserta. */
@@ -1086,7 +1186,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
         ok: true,
         jumlah,
         notifikasi: notifikasi ? { perangkat: notifikasi.perangkat, terkirim: notifikasi.terkirim } : null,
-        ...(await muatanNilai(s)),
+        ...(await muatanNilai(s, semuaDiminta(req.body))),
         pesan: `Nilai ${s.nama} diterbitkan dan sudah tampil di portal wali.${catatanPengiriman(notifikasi)}`,
       });
     } catch (e) {
