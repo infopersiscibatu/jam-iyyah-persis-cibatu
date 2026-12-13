@@ -33,7 +33,15 @@ export type BagianSemester = {
 };
 
 export type OpsiEksporNilai = {
-  siswa: { nama: string; kelas?: string; prodi?: string; jenjang?: string };
+  /** Data mahasiswa pada kotak identitas. */
+  siswa: {
+    nama: string;
+    /** Semester yang sedang ditempuh (dari menu Kelas); kosong berarti jenjang tanpa semester. */
+    semester?: number | string | null;
+    kelas?: string;
+    prodi?: string;
+    jenjang?: string;
+  };
   /** Bagian per semester, sudah tersusun (lihat susunKhs). */
   semester: BagianSemester[];
   /** Tahun akademik / semester berjalan, mis. "Ganjil 1447 H". */
@@ -207,6 +215,67 @@ export function susunKhs(muatan: MuatanNilai, pilihan?: number[] | null): Bagian
   });
 }
 
+/** Nilai mutu tiap predikat — dasar penghitungan IPK. */
+const MUTU: Record<string, number> = {
+  A: 4,
+  "A-": 3.7,
+  "B+": 3.3,
+  B: 3,
+  "B-": 2.7,
+  "C+": 2.3,
+  C: 2,
+  "C-": 1.7,
+  D: 1,
+  E: 0,
+};
+
+/**
+ * Nilai mutu satu baris.
+ *
+ * Predikat yang ditulis petugas dipakai lebih dahulu; bila kosong, angkanya diterjemahkan
+ * dengan skala yang sama dengan menu Nilai (A ≥ 90, B+ ≥ 80, B ≥ 70, C ≥ 60, D di bawahnya).
+ */
+const mutuBaris = (baris: BarisKhs): number | null => {
+  if (!baris.adaNilai || baris.nilai === null) return null;
+  const predikat = (baris.predikat ?? "").trim().toUpperCase();
+  if (predikat in MUTU) return MUTU[predikat];
+  const n = baris.nilai;
+  if (n >= 90) return 4;
+  if (n >= 80) return 3.3;
+  if (n >= 70) return 3;
+  if (n >= 60) return 2;
+  return 1;
+};
+
+/**
+ * IPK satu tabel semester: jumlah (mutu × SKS) dibagi jumlah SKS yang sudah bernilai.
+ *
+ * Baris tanpa SKS tidak menambah bobot, tetapi tetap dipakai bila seluruh baris belum
+ * berisi SKS — hasilnya lalu rata-rata mutu saja. `null` berarti belum ada nilai.
+ */
+export function indeksPrestasi(baris: BarisKhs[]): number | null {
+  let bobot = 0;
+  let sks = 0;
+  let jumlahMutu = 0;
+  let jumlah = 0;
+  for (const b of baris) {
+    const mutu = mutuBaris(b);
+    if (mutu === null) continue;
+    jumlah += 1;
+    jumlahMutu += mutu;
+    if (b.sks && b.sks > 0) {
+      bobot += mutu * b.sks;
+      sks += b.sks;
+    }
+  }
+  if (sks > 0) return Math.round((bobot / sks) * 100) / 100;
+  if (jumlah > 0) return Math.round((jumlahMutu / jumlah) * 100) / 100;
+  return null;
+}
+
+/** IPK ditulis dua angka di belakang koma, seperti di layar. */
+const angkaIpk = (ipk: number | null) => (ipk === null ? "–" : ipk.toFixed(2).replace(".", ","));
+
 /** Berkas PDF kartu hasil studi satu mahasiswa. */
 export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
@@ -242,60 +311,81 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
     { tepi, lebarHalaman: lebar },
   );
 
-  /* Keterangan berkas di bawah garis kop, bukan di dalam kop. */
-  const barisKeterangan = [opsi.keterangan, `Dicetak ${tanggalIndo()}`].filter(Boolean).join(" · ");
-  dok.setFont("helvetica", "normal");
-  dok.setFontSize(8);
-  dok.setTextColor(WARNA.abuAbu);
-  dok.text(barisKeterangan, tepi, yKop + 14, { baseline: "top" });
-  const yAwal = yKop + 22;
+  /*
+   * Tidak ada tulisan tambahan di bawah kop: tanggal cetak sudah ada di kaki halaman dan
+   * semester yang dicetak sudah tertulis sebagai judul tiap tabel.
+   */
+  const yAwal = yKop + 16;
 
   /* -------------------------------- identitas -------------------------------- */
+  /*
+   * Identitas memakai semester, bukan kelas: di kampus semester itulah yang menentukan
+   * mata kuliah mana yang tercetak. Jenjang yang tidak memakai semester (sekolah) tetap
+   * memakai baris kelas supaya tidak kosong.
+   */
+  const semesterSiswa = String(opsi.siswa.semester ?? "").trim();
   const identitas: { label: string; isi: string }[] = [
     { label: "Nama", isi: opsi.siswa.nama || "–" },
-    { label: "Kelas", isi: opsi.siswa.kelas?.trim() || "–" },
+    semesterSiswa
+      ? { label: "Semester", isi: semesterSiswa }
+      : { label: "Kelas", isi: opsi.siswa.kelas?.trim() || "–" },
     { label: "Program studi", isi: opsi.siswa.prodi?.trim() || (opsi.siswa.jenjang ?? "–") },
   ];
 
-  /* Kolom nilai diberi lebar tetap; nama panjang dibungkus supaya tidak keluar kotak. */
-  const geserNilai = 96;
-  const lebarNilai = lebarIsi - geserNilai - 14;
+  /*
+   * Label rata kiri pada satu kolom, titik dua tepat setelah label terpanjang, dan
+   * isiannya mulai dari kolom yang sama — jadi ketiganya lurus dari atas ke bawah.
+   * Tinggi kotak dihitung dari jumlah baris, jadi jarak atas dan bawahnya sama.
+   */
+  dok.setFont("helvetica", "normal");
+  dok.setFontSize(8.5);
+  const xLabel = tepi + 16;
+  const xTitikDua =
+    xLabel + Math.max(...identitas.map((baris) => dok.getTextWidth(baris.label))) + 6;
+  const xNilai = xTitikDua + 10;
+  const lebarNilai = lebar - tepi - xNilai - 14;
   dok.setFont("helvetica", "bold");
   dok.setFontSize(9.5);
   const barisIdentitas = identitas.map((baris) => ({
     ...baris,
     potongan: dok.splitTextToSize(baris.isi, lebarNilai) as string[],
   }));
-  const tinggiKotak =
-    14 + barisIdentitas.reduce((jumlah, b) => jumlah + Math.max(1, b.potongan.length) * 17, 0) + 2;
+  const JARAK_BARIS = 16;
+  const PADDING_KOTAK = 9;
+  const tinggiIsi = barisIdentitas.reduce(
+    (jumlah, b) => jumlah + Math.max(1, b.potongan.length) * JARAK_BARIS,
+    0,
+  );
+  const tinggiKotak = PADDING_KOTAK * 2 + tinggiIsi;
 
   dok.setFillColor(WARNA.krem);
   dok.setDrawColor(WARNA.garis);
   dok.setLineWidth(0.6);
   dok.roundedRect(tepi, yAwal, lebarIsi, tinggiKotak, 6, 6, "FD");
 
-  let yIdentitas = yAwal + 10;
+  let yBaris = yAwal + PADDING_KOTAK;
   for (const baris of barisIdentitas) {
-    yIdentitas += 16;
+    const tinggi = Math.max(1, baris.potongan.length) * JARAK_BARIS;
+    /* Garis tengah tiap baris dipakai sebagai dasar tulisan supaya jaraknya rata. */
+    const dasar = yBaris + tinggi / 2 + 3.2;
     dok.setFont("helvetica", "normal");
-    dok.setFontSize(8);
+    dok.setFontSize(8.5);
     dok.setTextColor(WARNA.abuAbu);
-    dok.text(`${baris.label} :`, tepi + 12, yIdentitas + 1);
+    dok.text(baris.label, xLabel, dasar);
+    dok.text(":", xTitikDua, dasar);
     dok.setFont("helvetica", "bold");
     dok.setFontSize(9.5);
     dok.setTextColor(WARNA.tinta);
-    dok.text(baris.potongan, tepi + geserNilai, yIdentitas + 2);
-    yIdentitas += (Math.max(1, baris.potongan.length) - 1) * 17;
+    dok.text(baris.potongan[0] ?? "", xNilai, dasar);
+    for (let lain = 1; lain < baris.potongan.length; lain += 1) {
+      dok.text(baris.potongan[lain], xNilai, dasar + lain * JARAK_BARIS);
+    }
+    yBaris += tinggi;
   }
 
   /* ----------------------------- tabel per semester ----------------------------- */
   let y = yAwal + tinggiKotak + 26;
-  const semuaBaris = opsi.semester.flatMap((b) => b.baris);
-  const bernilai = semuaBaris.filter((b) => b.nilai !== null);
-  const rata = bernilai.length
-    ? bernilai.reduce((jumlah, b) => jumlah + (b.nilai ?? 0), 0) / bernilai.length
-    : null;
-  const adaBelumTerbit = bernilai.some((b) => !b.terbit);
+  /* Tidak ada catatan tanda bintang: nilai yang belum terbit pun tidak diberi tanda. */
 
   if (opsi.semester.length === 0) {
     dok.setFont("helvetica", "normal");
@@ -313,20 +403,8 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
     dok.setTextColor(WARNA.persis);
     dok.text(judulBagian, tepi, y);
 
-    const dinilai = bagian.baris.filter((b) => b.nilai !== null);
-    const rataBagian = dinilai.length
-      ? dinilai.reduce((jumlah, b) => jumlah + (b.nilai ?? 0), 0) / dinilai.length
-      : null;
-    dok.setFont("helvetica", "normal");
-    dok.setFontSize(7.5);
-    dok.setTextColor(WARNA.abuAbu);
-    const totalSks = bagian.baris.reduce((jumlah, b) => jumlah + (b.sks ?? 0), 0);
-    dok.text(
-      `${bagian.baris.length} mata kuliah · ${totalSks > 0 ? `${totalSks} SKS · ` : ""}${dinilai.length} bernilai${rataBagian === null ? "" : ` · rata-rata ${angkaNilai(rataBagian)}`}`,
-      lebar - tepi,
-      y,
-      { align: "right" },
-    );
+    /* Rekap jumlah mata kuliah tidak lagi dicetak; yang tampil hanya baris IPK. */
+    const ipk = indeksPrestasi(bagian.baris);
 
     autoTable(dok, {
       startY: y + 6,
@@ -337,7 +415,7 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
         String(urutan + 1),
         baris.nama,
         baris.sks ? String(baris.sks) : "–",
-        baris.adaNilai ? `${angkaNilai(baris.nilai)}${baris.terbit ? "" : "*"}` : "–",
+        baris.adaNilai ? angkaNilai(baris.nilai) : "–",
         baris.adaNilai ? baris.predikat || "–" : "–",
       ]),
       styles: {
@@ -354,6 +432,21 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
         fontStyle: "bold",
         fontSize: 7.5,
         halign: "left",
+      },
+      /* Baris IPK tepat di bawah tabel, seperti kolom penutup pada kartu hasil studi. */
+      foot: [
+        [
+          { content: "IPK", colSpan: 3, styles: { halign: "right" } },
+          { content: angkaIpk(ipk), colSpan: 2, styles: { halign: "center" } },
+        ],
+      ],
+      footStyles: {
+        fillColor: WARNA.krem,
+        textColor: WARNA.persis,
+        fontStyle: "bold",
+        fontSize: 9,
+        lineColor: WARNA.garis,
+        lineWidth: 0.5,
       },
       alternateRowStyles: { fillColor: WARNA.krem },
       didParseCell: (data) => {
@@ -383,25 +476,6 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
 
     const akhir = (dok as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY;
     y = (akhir ?? y) + 24;
-  }
-
-  /* -------------------------------- ringkasan -------------------------------- */
-  if (rata !== null) {
-    dok.setFont("helvetica", "normal");
-    dok.setFontSize(8);
-    dok.setTextColor(WARNA.abuAbu);
-    if (adaBelumTerbit) {
-      dok.text("* nilai belum diterbitkan ke portal wali", tepi, y);
-      y += 12;
-    }
-    dok.setFont("helvetica", "bold");
-    dok.setFontSize(9);
-    dok.setTextColor(WARNA.persis);
-    dok.text(
-      `${bernilai.length} mata kuliah bernilai dari ${semuaBaris.length} · rata-rata ${angkaNilai(rata)}`,
-      tepi,
-      y,
-    );
   }
 
   /* ------------------------------ kaki tiap halaman ------------------------------ */
