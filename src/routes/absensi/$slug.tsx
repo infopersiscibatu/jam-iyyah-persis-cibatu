@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import LayarMuat from "@/app/components/LayarMuat";
 
 /**
- * Alamat asli untuk layar absensi wajah kampus: namadomain/absensi/kampus.
+ * Alamat asli untuk layar absensi kampus: namadomain/absensi/kampus.
  *
  * Aplikasi ini memakai alamat ber-hash (#/absensi/kampus). Halaman ini menyiapkan
  * hash tersebut lalu menampilkan aplikasi yang sama, sehingga alamat tanpa hash pun
@@ -14,10 +14,10 @@ const AppPersis = lazy(() => import("@/app/App"));
 export const Route = createFileRoute("/absensi/$slug")({
   head: () => ({
     meta: [
-      { title: "Absensi Wajah Kampus — PERSIS Cibatu" },
+      { title: "Absensi Kampus — PERSIS Cibatu" },
       {
         name: "description",
-        content: "Absensi kehadiran dosen dan staf kampus PERSIS Cibatu dengan pengenalan wajah.",
+        content: "Absensi kehadiran dosen dan staf kampus PERSIS Cibatu: pilih nama, lalu tandai hadir offline atau online.",
       },
       { name: "robots", content: "noindex" },
     ],
