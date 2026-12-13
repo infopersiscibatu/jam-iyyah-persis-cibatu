@@ -119,7 +119,9 @@ ${isi}
  * mahasiswanya:
  *  - `semester`   : semester tempat mata kuliah ditawarkan (1–8) pada jenjang kampus;
  *  - `jurusan_id` : program studi pemilik mata kuliah (kosong untuk MKU / jenjang
- *                   tanpa program studi).
+ *                   tanpa program studi);
+ *  - `jurusan_ids`: daftar program studi yang memakai sebuah MKU. Kosong berarti
+ *                   seluruh program studi (perilaku data lama).
  *
  * Semester dan program studi seorang mahasiswa dibaca dari kelas dan programnya pada
  * menu Kelas, lalu menu Nilai hanya memuat mata kuliah yang cocok dengan keduanya.
@@ -139,6 +141,12 @@ async function siapkanSkema(tanya) {
     await tanya(
       "create index if not exists mata_pelajaran_jurusan_idx on public.mata_pelajaran (jenjang_id, jurusan_id)",
     );
+    /*
+     * MKU (mata kuliah umum) tidak lagi otomatis berlaku pada semua program studi:
+     * petugas memilih prodi mana saja yang memakai mata kuliah itu. Daftarnya disimpan
+     * sebagai larik id prodi; kosong berarti semua prodi, seperti data sebelum pembaruan.
+     */
+    await tanya("alter table public.mata_pelajaran add column if not exists jurusan_ids jsonb");
     /*
      * Logo tiap unit pendidikan (sekolah/madrasah/kampus), diunggah dari menu Sekolah pada
      * panel Admin Pusat. Logonya dipakai kepala panel Admin Sekolah, SPMB, dan Tata Usaha
