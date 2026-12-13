@@ -31,6 +31,8 @@ export type JawabanAbsen = {
   sudah?: boolean;
   nama?: string;
   jenis?: string;
+  /** Semua peran yang tercatat hari ini, mis. ["dosen", "staf"] bila namanya ada di keduanya. */
+  jenisTercatat?: string[];
   jam?: string;
   skor?: number;
   hariIni?: AbsensiHariIni[];

@@ -107,6 +107,8 @@ export type OrangAbsensi = {
   nama: string;
   /** Sudah menyimpan sidik wajah, jadi bisa tercatat di layar absensi. */
   punyaWajah: boolean;
+  /** Nama ini juga terdaftar pada daftar dosen/staf yang lain. */
+  ganda?: boolean;
   /** Tanggal (1–31) → catatan kehadiran pada tanggal itu. */
   hari: Record<string, CatatanAbsensi>;
   /** Jumlah hari hadir pada bulan itu. */
@@ -132,6 +134,8 @@ export type RekapAbsensiUnit = {
     hadirDosen: number;
     hadirStaf: number;
     catatan: number;
+    /** Jumlah orang yang terdaftar sebagai dosen sekaligus staf. */
+    ganda?: number;
   };
 };
 
