@@ -87,16 +87,47 @@ const slug = (teks: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 60) || "nilai";
 
+/** Mata kuliah sebagaimana dipakai penyusun kartu hasil studi. */
+export type MapelKhs = {
+  id: string;
+  nama: string;
+  semester?: number | null;
+  jurusan?: string | null;
+};
+
+/** Satu nilai sebagaimana dipakai penyusun kartu hasil studi. */
+export type NilaiKhs = {
+  mapelId: string;
+  mapel: string;
+  mapelSemester?: number | null;
+  nilai: number | string;
+  predikat?: string | null;
+  /** Nilai sudah diterbitkan; pada portal wali seluruh baris memang sudah terbit. */
+  terbit?: boolean;
+};
+
 /**
- * Menyusun bagian per semester dari jawaban menu Nilai.
+ * Menyusun bagian per semester dari daftar mata kuliah dan daftar nilai.
  *
- * `muatan` diambil dengan `semua: true` supaya seluruh mata kuliah jenjang ikut terbaca;
- * di sini daftarnya dipersempit ke program studi mahasiswa ditambah MKU (mata kuliah tanpa
- * program studi). `pilihan` berisi semester yang mau dicetak — kosong berarti semua.
+ * Dipakai dua halaman: menu Nilai di Admin Kampus (lewat susunKhs) dan portal wali
+ * (lewat susunBagian langsung). Daftar mata kuliah dipersempit ke program studi mahasiswa
+ * ditambah MKU (mata kuliah tanpa program studi). `pilihan` berisi semester yang mau
+ * dicetak — kosong berarti semua.
  */
-export function susunKhs(muatan: MuatanNilai, pilihan?: number[] | null): BagianSemester[] {
-  const prodi = (muatan.lingkup?.prodi?.nama ?? "").trim().toLowerCase();
-  const perMapel = new Map(muatan.nilai.map((n) => [n.mapelId, n]));
+export function susunBagian({
+  mapel,
+  nilai,
+  prodi: namaProdi,
+  pilihan,
+}: {
+  mapel: MapelKhs[];
+  nilai: NilaiKhs[];
+  /** Nama program studi mahasiswa; kosong berarti semua program studi ikut. */
+  prodi?: string | null;
+  pilihan?: number[] | null;
+}): BagianSemester[] {
+  const prodi = (namaProdi ?? "").trim().toLowerCase();
+  const perMapel = new Map(nilai.map((n) => [n.mapelId, n]));
   const kelompok = new Map<number, BarisKhs[]>();
   const tambah = (semester: number, baris: BarisKhs) => {
     const daftar = kelompok.get(semester) ?? [];
@@ -105,26 +136,26 @@ export function susunKhs(muatan: MuatanNilai, pilihan?: number[] | null): Bagian
   };
   const diminta = (semester: number) => !pilihan?.length || pilihan.includes(semester);
 
-  for (const m of muatan.mapel) {
+  for (const m of mapel) {
     const jurusan = (m.jurusan ?? "").trim().toLowerCase();
     /* Mata kuliah program studi lain tidak ikut; MKU (tanpa prodi) selalu ikut. */
     if (prodi && jurusan && jurusan !== prodi) continue;
     const semesterMataKuliah = m.semester ?? 0;
     if (!diminta(semesterMataKuliah)) continue;
 
-    const nilai = perMapel.get(m.id) ?? null;
+    const terisi = perMapel.get(m.id) ?? null;
     tambah(semesterMataKuliah, {
       nama: m.nama,
-      nilai: nilai ? Number(nilai.nilai) : null,
-      predikat: nilai?.predikat ?? "",
-      terbit: nilai?.terbit ?? false,
-      adaNilai: Boolean(nilai),
+      nilai: terisi ? Number(terisi.nilai) : null,
+      predikat: terisi?.predikat ?? "",
+      terbit: terisi?.terbit ?? false,
+      adaNilai: Boolean(terisi),
     });
   }
 
   /* Nilai lama yang mata kuliahnya sudah tidak aktif tetap ikut tercetak. */
-  const dikenal = new Set(muatan.mapel.map((m) => m.id));
-  for (const n of muatan.nilai) {
+  const dikenal = new Set(mapel.map((m) => m.id));
+  for (const n of nilai) {
     if (dikenal.has(n.mapelId)) continue;
     const semesterNilai = n.mapelSemester ?? 0;
     if (!diminta(semesterNilai)) continue;
@@ -132,7 +163,7 @@ export function susunKhs(muatan: MuatanNilai, pilihan?: number[] | null): Bagian
       nama: n.mapel,
       nilai: Number(n.nilai),
       predikat: n.predikat ?? "",
-      terbit: n.terbit,
+      terbit: n.terbit ?? true,
       adaNilai: true,
     });
   }
@@ -143,6 +174,20 @@ export function susunKhs(muatan: MuatanNilai, pilihan?: number[] | null): Bagian
       semester,
       baris: [...baris].sort((a, b) => a.nama.localeCompare(b.nama, "id")),
     }));
+}
+
+/**
+ * Menyusun bagian per semester dari jawaban menu Nilai di Admin Kampus.
+ *
+ * `muatan` diambil dengan `semua: true` supaya seluruh mata kuliah jenjang ikut terbaca.
+ */
+export function susunKhs(muatan: MuatanNilai, pilihan?: number[] | null): BagianSemester[] {
+  return susunBagian({
+    mapel: muatan.mapel,
+    nilai: muatan.nilai,
+    prodi: muatan.lingkup?.prodi?.nama ?? "",
+    pilihan,
+  });
 }
 
 type Logo = { dataUrl: string; format: "PNG" | "JPEG" };
