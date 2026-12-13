@@ -17,6 +17,7 @@ import {
   type MahasiswaLingkup,
   type MuatanNilai,
   type NilaiUnit,
+  type RekapSemester,
 } from "../../lib/unitNilai";
 import { KerangkaDaftar, KerangkaKartu } from "../../components/Kerangka";
 
@@ -597,6 +598,8 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
   const [memuat, setMemuat] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   const [semua, setSemua] = useState(false);
+  /* Kartu semester 1–8 yang sedang dibuka pada halaman mahasiswa ini. */
+  const [semesterKe, setSemesterKe] = useState<number | null>(null);
   const [isian, setIsian] = useState<Record<string, { nilai: string; predikat: string }>>({});
   const [semesterTeks, setSemesterTeks] = useState("");
 
@@ -660,15 +663,30 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
     return peta;
   };
 
-  const bukaMahasiswa = async (s: MahasiswaLingkup, lingkupPenuh = false) => {
-    setMahasiswa(s);
+  /**
+   * Muat satu mahasiswa pada satu kartu semester.
+   *
+   * Nilai yang pernah disimpan tetap berada di semester tempat mata kuliahnya, jadi
+   * setelah mahasiswa naik ke semester berikutnya nilai lama tetap bisa dibuka di kartu
+   * semesternya masing-masing. Bila `semesterPilih` kosong, server memakai semester
+   * mahasiswa itu sendiri (dari kelasnya di menu Kelas).
+   */
+  const muatMahasiswa = async (
+    s: MahasiswaLingkup,
+    semesterPilih: number | null,
+    lingkupPenuh = false,
+  ) => {
+    setSemua(lingkupPenuh);
+    setSemesterKe(semesterPilih);
     setMuatan(null);
     setGalat(null);
     setPesan(null);
-    setSemua(lingkupPenuh);
     setMemuat(true);
     try {
-      const jawab = await ambilNilaiSiswa(s.id, { semua: lingkupPenuh });
+      const jawab = await ambilNilaiSiswa(s.id, {
+        semua: lingkupPenuh,
+        semester: lingkupPenuh ? null : semesterPilih,
+      });
       setMuatan(jawab);
       setIsian(isianDari(jawab));
       setSemesterTeks(jawab.semesterBerjalan ?? "");
@@ -679,12 +697,24 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
     }
   };
 
+  const bukaMahasiswa = async (s: MahasiswaLingkup) => {
+    setMahasiswa(s);
+    await muatMahasiswa(s, s.semester ?? null);
+  };
+
+  /** Pindah kartu semester pada halaman mahasiswa yang sedang dibuka. */
+  const bukaSemester = async (nilai: number) => {
+    if (!mahasiswa) return;
+    await muatMahasiswa(mahasiswa, nilai);
+  };
+
   const kembali = () => {
     setMahasiswa(null);
     setMuatan(null);
     setIsian({});
     setPesan(null);
     setGalat(null);
+    setSemesterKe(null);
   };
 
   /* Baris tabel: seluruh mata kuliah pada lingkup mahasiswa ini, ditambah nilai lama
@@ -704,17 +734,20 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
     const dikenal = new Set(mapel.map((m) => m.id));
     for (const n of nilai) {
       if (dikenal.has(n.mapelId)) continue;
+      /* Nilai lama hanya ikut tampil pada semesternya sendiri (atau saat semua dibuka). */
+      const semesterNilai = n.mapelSemester ?? 0;
+      if (!semua && semesterNilai !== 0 && semesterNilai !== semesterKe) continue;
       baris.push({
         mapelId: n.mapelId,
         nama: n.mapel,
-        semesterMapel: 0,
+        semesterMapel: semesterNilai,
         jurusan: "",
         tersimpan: n,
         luarLingkup: true,
       });
     }
     return baris;
-  }, [muatan]);
+  }, [muatan, semua, semesterKe]);
 
   const ubahIsian = (mapelId: string, bagian: "nilai" | "predikat", nilai: string) =>
     setIsian((kini) => {
@@ -753,6 +786,7 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
       const jawab = await simpanNilaiBanyak({
         santriId: mahasiswa.id,
         semester: semesterTeks,
+        semesterKe,
         semua,
         baris: perubahan.map((r) => ({
           mapelId: r.mapelId,
@@ -785,7 +819,7 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
     setGalat(null);
     setPesan(null);
     try {
-      const jawab = await hapusNilaiUnit(r.tersimpan.id, semua);
+      const jawab = await hapusNilaiUnit(r.tersimpan.id, semua, semesterKe);
       setMuatan(jawab);
       setIsian(isianDari(jawab));
       setPesan(jawab.pesan ?? null);
@@ -808,7 +842,7 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
     setGalat(null);
     setPesan(null);
     try {
-      const jawab = await terbitkanNilaiUnit(mahasiswa.id, semua);
+      const jawab = await terbitkanNilaiUnit(mahasiswa.id, semua, semesterKe);
       setMuatan(jawab);
       setIsian(isianDari(jawab));
       setPesan(jawab.pesan ?? null);
@@ -823,6 +857,15 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
   };
 
   /* ------------------------------ tampilan ------------------------------ */
+
+  /* Rekap kartu semester 1–8 dari server; cadangan kosong bila jawabannya belum memuat. */
+  const rekapSemester = useMemo<RekapSemester[]>(
+    () =>
+      muatan?.semester?.length
+        ? muatan.semester
+        : [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ semester: n, mapel: 0, nilai: 0, terbit: 0 })),
+    [muatan],
+  );
 
   if (mahasiswa) {
     const menunggu = muatan?.ringkas.nilai.menunggu ?? 0;
@@ -861,6 +904,88 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
           </div>
         </section>
 
+        {/*
+         * Kartu semester 1–8: nilai yang sudah disimpan tetap berada pada semester mata
+         * kuliahnya, jadi semester yang sudah dilalui bisa dibuka kembali kapan saja.
+         */}
+        <section className={KARTU_LANGKAH} data-testid="nilai-kartu-semester">
+          <h2 className="font-header text-[13.5px] font-bold text-ink-900">
+            Nilai per {t.tingkat.toLowerCase()}
+          </h2>
+          <p className="mt-0.5 text-justify text-[11px] leading-relaxed text-ink-600">
+            Pilih {t.tingkat.toLowerCase()} untuk melihat dan mengisi nilainya. Nilai pada{" "}
+            {t.tingkat.toLowerCase()} sebelumnya tetap tersimpan walaupun {t.sebutanKecil} sudah
+            naik ke {t.tingkat.toLowerCase()} berikutnya.
+          </p>
+
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {rekapSemester.map((r) => {
+              const aktif = !semua && semesterKe === r.semester;
+              return (
+                <button
+                  key={r.semester}
+                  type="button"
+                  data-testid={`nilai-kartu-semester-${r.semester}`}
+                  aria-pressed={aktif}
+                  onClick={() => void bukaSemester(r.semester)}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border py-2 text-center transition active:scale-[0.99] ${
+                    aktif
+                      ? "border-persis-800 bg-persis-800 text-white"
+                      : r.nilai > 0
+                        ? "border-persis-800/25 bg-mint-deep/50 text-persis-900"
+                        : "border-black/[0.12] bg-white text-ink-900"
+                  }`}
+                >
+                  <span className="text-[14px] font-extrabold">{r.semester}</span>
+                  <span className="text-[9px] font-bold opacity-80">
+                    {r.mapel} {t.materiKecil === "mata kuliah" ? "MK" : "mapel"}
+                  </span>
+                  <span className="text-[9px] opacity-80">
+                    {r.nilai > 0 ? `${r.nilai} nilai` : "belum ada"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {muatan?.mapelTanpaSemester ? (
+            <p className="mt-2 text-justify text-[10px] leading-relaxed text-gold-700">
+              {muatan.mapelTanpaSemester} {t.materiKecil} belum berisi {t.tingkat.toLowerCase()}{" "}
+              pada menu {t.materiKecil === "mata kuliah" ? "Mata Kuliah" : "Mata Pelajaran"}, jadi
+              ikut tampil pada setiap {t.tingkat.toLowerCase()}.
+            </p>
+          ) : null}
+
+          {!semua && semesterKe === null ? (
+            <p className="mt-2 text-justify text-[10px] leading-relaxed text-gold-700">
+              {t.tingkat} {t.sebutanKecil} ini belum terbaca dari kelasnya, jadi seluruh{" "}
+              {t.materiKecil} ditampilkan.{" "}
+              {onBukaMenu ? (
+                <button
+                  type="button"
+                  data-testid="nilai-buka-kelas"
+                  onClick={() => onBukaMenu("kelas")}
+                  className="font-bold underline"
+                >
+                  Isi {t.tingkat.toLowerCase()}nya di menu {t.tingkat}
+                </button>
+              ) : null}
+            </p>
+          ) : null}
+
+          <button
+            type="button"
+            data-testid="nilai-semua-mapel"
+            disabled={sibuk || memuat}
+            onClick={() => void muatMahasiswa(mahasiswa, semesterKe, !semua)}
+            className="mt-3 w-full rounded-full border border-black/[0.12] bg-white py-2 text-[11px] font-semibold text-ink-700 disabled:opacity-50"
+          >
+            {semua
+              ? `Kembali ke nilai per ${t.tingkat.toLowerCase()}`
+              : `Tampilkan semua ${t.materiKecil}`}
+          </button>
+        </section>
+
         {memuat ? (
           <section className={KARTU_LANGKAH}>
             <KerangkaDaftar baris={6} />
@@ -873,27 +998,12 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
               Nilai {t.materi.toLowerCase()}
             </h2>
             <p className="mt-0.5 text-justify text-[11px] leading-relaxed text-ink-600">
-              {muatan.lingkup?.kampus && !semua
-                ? `Isi angka 0–100 untuk setiap ${t.materiKecil} ${t.tingkat.toLowerCase()} ${muatan.lingkup.semester ?? mahasiswa.kelas} program studi ${muatan.lingkup.prodi?.nama ?? namaProdi(mahasiswa.prodiId)}, lalu simpan sekali. Predikat terisi otomatis bila dibiarkan kosong.`
-                : `Seluruh ${t.materiKecil} jenjang ini ditampilkan. Isi yang perlu saja, lalu simpan sekali.`}
+              {semua
+                ? `Seluruh ${t.materiKecil} jenjang ini ditampilkan. Isi yang perlu saja, lalu simpan sekali.`
+                : semesterKe
+                  ? `Isi angka 0–100 untuk setiap ${t.materiKecil} ${t.tingkat.toLowerCase()} ${semesterKe} program studi ${muatan.lingkup?.prodi?.nama ?? namaProdi(mahasiswa.prodiId)}, lalu simpan sekali. Predikat terisi otomatis bila dibiarkan kosong.`
+                  : `Seluruh ${t.materiKecil} ditampilkan karena ${t.tingkat.toLowerCase()} ${t.sebutanKecil} belum terbaca. Isi yang perlu saja, lalu simpan sekali.`}
             </p>
-
-            {!muatan.lingkup?.semester ? (
-              <p className="mt-2 rounded-xl border border-gold-700/20 bg-pastelgold/40 px-3 py-2 text-justify text-[10.5px] leading-relaxed text-gold-700">
-                {t.tingkat} {t.sebutanKecil} ini belum berisi angka semester, jadi seluruh{" "}
-                {t.materiKecil} ditampilkan.{" "}
-                {onBukaMenu ? (
-                  <button
-                    type="button"
-                    data-testid="nilai-buka-kelas"
-                    onClick={() => onBukaMenu("kelas")}
-                    className="font-bold underline"
-                  >
-                    Isi {t.tingkat.toLowerCase()}nya di menu {t.tingkat}
-                  </button>
-                ) : null}
-              </p>
-            ) : null}
 
             {barisTabel.length > 0 ? (
               <ul
@@ -1011,18 +1121,6 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
                 {t.sebutanKecil}nya begitu nilainya diterbitkan.
               </p>
             </div>
-
-            <button
-              type="button"
-              data-testid="nilai-semua-mapel"
-              disabled={sibuk}
-              onClick={() => void bukaMahasiswa(mahasiswa, !semua)}
-              className="mt-2.5 w-full rounded-full border border-black/[0.12] bg-white py-2 text-[11px] font-semibold text-ink-700 disabled:opacity-50"
-            >
-              {semua
-                ? `Kembali ke lingkup ${t.tingkat.toLowerCase()} & program studi`
-                : `Tampilkan semua ${t.materiKecil}`}
-            </button>
           </section>
         ) : null}
       </div>
