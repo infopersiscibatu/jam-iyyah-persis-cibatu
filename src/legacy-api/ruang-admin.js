@@ -200,7 +200,7 @@ const __ekspor = function pasangRuteAdmin(app, { tanya }) {
       tanya(
         `select u.id, u.jenjang_id, j.slug as jenjang_slug, u.slug, u.nomor, u.nama, u.daerah, u.alamat, u.pimpinan,
                 u.rombel, u.guru, u.staf, u.akreditasi, u.status, u.kontak, u.email, u.npsn,
-                u.berdiri, u.jam, u.gambar_url, u.jurusan, u.ekstrakurikuler, u.fasilitas, u.aktif,
+                u.berdiri, u.jam, u.gambar_url, u.logo_url, u.jurusan, u.ekstrakurikuler, u.fasilitas, u.aktif,
                 (select count(*)::int from santri s
                   where s.unit_id = u.id and s.status in ('aktif','calon')) as peserta,
                 (select count(*)::int from santri s where s.unit_id = u.id and s.status = 'lulus') as alumni
@@ -270,6 +270,8 @@ const __ekspor = function pasangRuteAdmin(app, { tanya }) {
         berdiri: u.berdiri,
         jam: u.jam,
         gambarUrl: u.gambar_url,
+        /* Logo unit: tampil di panel admin sekolah, SPMB, tata usaha, dan berkas ekspornya. */
+        logoUrl: u.logo_url ?? null,
         jurusan: Array.isArray(u.jurusan) ? u.jurusan : [],
         ekstrakurikuler: Array.isArray(u.ekstrakurikuler) ? u.ekstrakurikuler : [],
         fasilitas: Array.isArray(u.fasilitas) ? u.fasilitas : [],
@@ -462,9 +464,24 @@ const __ekspor = function pasangRuteAdmin(app, { tanya }) {
   /** Baca isian borang sekolah; hanya kolom yang dikirim yang dipakai. */
   const bacaSekolah = (b) => {
     const isi = {};
-    const teks = ["nama", "nomor", "daerah", "alamat", "pimpinan", "kontak", "email", "npsn", "jam", "akreditasi", "status", "gambar_url"];
+    const teks = [
+      "nama",
+      "nomor",
+      "daerah",
+      "alamat",
+      "pimpinan",
+      "kontak",
+      "email",
+      "npsn",
+      "jam",
+      "akreditasi",
+      "status",
+      "gambar_url",
+      "logo_url",
+    ];
     for (const kolom of teks) {
-      if (kolom in b) isi[kolom] = rapikan(b[kolom], kolom === "alamat" || kolom === "gambar_url" ? BATAS_TEKS : BATAS_PENDEK);
+      const panjang = ["alamat", "gambar_url", "logo_url"].includes(kolom) ? BATAS_TEKS : BATAS_PENDEK;
+      if (kolom in b) isi[kolom] = rapikan(b[kolom], panjang);
     }
     /* Jumlah peserta didik tidak diisi manual: dihitung dari data santri. */
     for (const kolom of ["rombel", "guru", "staf", "berdiri"]) {
@@ -490,6 +507,7 @@ const __ekspor = function pasangRuteAdmin(app, { tanya }) {
     "alamat",
     "pimpinan",
     "gambar_url",
+    "logo_url",
     "rombel",
     "guru",
     "staf",
@@ -545,6 +563,7 @@ const __ekspor = function pasangRuteAdmin(app, { tanya }) {
         berdiri: isi.berdiri ?? null,
         jam: isi.jam ?? null,
         gambar_url: isi.gambar_url ?? null,
+        logo_url: isi.logo_url ?? null,
         jurusan: JSON.stringify(jurusan),
         ekstrakurikuler: JSON.stringify(isi.ekstrakurikuler ?? []),
         fasilitas: JSON.stringify(isi.fasilitas ?? []),
@@ -554,9 +573,9 @@ const __ekspor = function pasangRuteAdmin(app, { tanya }) {
       await tanya(
         `insert into unit_pendidikan (id, jenjang_id, slug, nomor, nama, daerah, alamat, pimpinan,
                                       rombel, guru, staf, akreditasi, status, kontak, email, npsn, berdiri, jam, gambar_url,
-                                      jurusan, ekstrakurikuler, fasilitas, aktif)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-                 $20::jsonb, $21::jsonb, $22::jsonb, $23)`,
+                                      logo_url, jurusan, ekstrakurikuler, fasilitas, aktif)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+                 $21::jsonb, $22::jsonb, $23::jsonb, $24)`,
         [
           kolom.id,
           kolom.jenjang_id,
@@ -577,6 +596,7 @@ const __ekspor = function pasangRuteAdmin(app, { tanya }) {
           kolom.berdiri,
           kolom.jam,
           kolom.gambar_url,
+          kolom.logo_url,
           kolom.jurusan,
           kolom.ekstrakurikuler,
           kolom.fasilitas,
