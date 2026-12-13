@@ -123,10 +123,12 @@ describe("absensi kampus tanpa wajah", () => {
     const jawab = await panggil("GET /api/absensi/kampus", {});
 
     expect(jawab.kode).toBeUndefined();
-    expect(jawab.body?.dosen).toEqual([{ id: "d1", nama: "Ahmad Fauzi" }]);
+    /* Setiap pilihan membawa id pasangannya di daftar seberang, supaya kolom lainnya
+       bisa terisi otomatis di layar absensi. */
+    expect(jawab.body?.dosen).toEqual([{ id: "d1", nama: "Ahmad Fauzi", kembarStaf: "s1" }]);
     expect(jawab.body?.staf).toEqual([
-      { id: "s1", nama: "Ahmad Fauzi, S.Pd." },
-      { id: "s2", nama: "Neng Yuliasari" },
+      { id: "s1", nama: "Ahmad Fauzi, S.Pd.", kembarDosen: "d1" },
+      { id: "s2", nama: "Neng Yuliasari", kembarDosen: null },
     ]);
     expect(jawab.body?.terdaftar).toEqual({ dosen: 1, staf: 2 });
     expect(jawab.body?.modeTersedia).toBe(true);
