@@ -38,6 +38,12 @@ export type SantriWali = {
   sekolah: string;
   /** Logo sekolah/kampus (PNG) dari menu Sekolah; kosong bila belum diunggah. */
   logo: string;
+  /** Alamat sekolah/kampus untuk kop kartu hasil studi. */
+  unitAlamat?: string;
+  /** Nomor telepon / WhatsApp sekolah/kampus untuk kop. */
+  unitKontak?: string;
+  /** Surel sekolah/kampus untuk kop. */
+  unitEmail?: string;
   jenjang: string;
 };
 

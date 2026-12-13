@@ -15,6 +15,12 @@ export type UnitSekolah = {
   jenjang: string;
   /** Logo sekolah dari menu Sekolah (Admin Pusat); kosong berarti belum diunggah. */
   logo?: string;
+  /** Alamat sekolah/kampus, dicetak pada kop berkas yang diekspor unit ini. */
+  alamat?: string;
+  /** Nomor telepon / WhatsApp sekolah/kampus pada kop. */
+  kontak?: string;
+  /** Surel sekolah/kampus pada kop. */
+  email?: string;
 };
 
 export type SesiUnit = {

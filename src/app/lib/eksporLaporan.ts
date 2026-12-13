@@ -11,6 +11,8 @@
 
 import type { Styles } from "jspdf-autotable";
 import { angkaRingkas, rupiah, rupiahSingkat } from "./format";
+import { gambarKop, tahunAjaran } from "./kopSurat";
+import { siapkanLogo } from "./logoKop";
 import type { BarisLaporan, JawabanLaporan, StatusSelLaporan } from "./unitTataUsaha";
 
 export type OpsiEksporLaporan = {
@@ -23,8 +25,16 @@ export type OpsiEksporLaporan = {
   unit?: string;
   /** Keterangan tambahan bila perlu. */
   keterangan?: string;
+  /** Tahun akademik/ajaran pada kop, mis. "Ganjil 2026/2027". */
+  tahunAkademik?: string;
   /** Logo kop: berkas PNG unit (latar transparan) atau logo lembaga bila belum ada. */
   logo?: string;
+  /** Alamat sekolah/kampus pada kop. */
+  alamat?: string;
+  /** Nomor telepon / WhatsApp sekolah/kampus pada kop. */
+  kontak?: string;
+  /** Surel sekolah/kampus pada kop. */
+  email?: string;
   /** Cadangan bila `unit` kosong. */
   badan?: string;
 };
@@ -175,18 +185,35 @@ export async function buatLaporanExcel(
   const selJudul = lembar.getCell(1, kolomNama);
   selJudul.value = `Laporan ${opsi.judul}`;
   selJudul.font = { bold: true, size: 14, color: { argb: argb(WARNA.persis) } };
-  selJudul.alignment = { vertical: "middle" };
+  selJudul.alignment = { vertical: "middle", horizontal: "center" };
 
+  /*
+   * Baris berikutnya meniru kop surat: tahun akademik dan alamat unit, lalu nomor dan
+   * surelnya, sebelum keterangan laporan.
+   */
   lembar.mergeCells(2, kolomNama, 2, kolomAkhir);
   const selKeterangan = lembar.getCell(2, kolomNama);
-  selKeterangan.value = barisKeterangan(laporan, opsi);
+  const tahunKop = tahunAjaran(opsi.tahunAkademik);
+  selKeterangan.value = [
+    tahunKop ? `Tahun Akademik ${tahunKop}` : "",
+    opsi.alamat?.trim() ?? "",
+    [opsi.kontak?.trim(), opsi.email?.trim()].filter(Boolean).join(" · "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   selKeterangan.font = { size: 10, color: { argb: argb(WARNA.tintaMuda) } };
+  selKeterangan.alignment = { horizontal: "center", wrapText: false };
+
+  /* Keterangan laporan digeser ke baris ketiga bila kopnya berisi alamat. */
+  if (!selKeterangan.value) selKeterangan.value = barisKeterangan(laporan, opsi);
 
   lembar.mergeCells(3, kolomNama, 3, kolomAkhir);
   const selCatatan = lembar.getCell(3, kolomNama);
-  selCatatan.value = `Diekspor ${tanggalIndo()} · ${laporan.ringkasan.peserta} ${laporan.sebutan} · ${
-    laporan.ringkasan.menunggak
-  } masih menunggak${opsi.keterangan ? ` · ${opsi.keterangan}` : ""}`;
+  selCatatan.value = `${barisKeterangan(laporan, opsi)} · Diekspor ${tanggalIndo()} · ${
+    laporan.ringkasan.peserta
+  } ${laporan.sebutan} · ${laporan.ringkasan.menunggak} masih menunggak${
+    opsi.keterangan ? ` · ${opsi.keterangan}` : ""
+  }`;
   selCatatan.font = { size: 9, color: { argb: argb(WARNA.abuAbu) } };
 
   lembar.getRow(4).height = 6;
@@ -196,11 +223,11 @@ export async function buatLaporanExcel(
    * Sekolah, kalau tidak logo lembaga. Bila gambarnya gagal dibaca, kop tetap berjalan
    * dengan tulisan saja.
    */
-  const logoExcel = await ambilLogo(opsi.logo);
+  const logoExcel = await siapkanLogo(opsi.logo);
   if (logoExcel) {
     const idGambar = buku.addImage({
       base64: logoExcel.dataUrl,
-      extension: logoExcel.format === "JPEG" ? "jpeg" : "png",
+      extension: "png",
     });
     lembar.addImage(idGambar, {
       tl: { col: Math.max(1, kolomAkhir - 0.6), row: 0.06 },
@@ -374,84 +401,6 @@ export async function unduhLaporanExcel(
 /* =================================== PDF =================================== */
 
 type Kotak = { x: number; y: number; width: number; height: number };
-type Logo = { dataUrl: string; format: "PNG" | "JPEG"; rasio: number };
-
-/** Logo dibaca sekali saja, lalu dipakai lagi bila tombolnya ditekan ulang. */
-let logoTersimpan: Logo | null | undefined;
-
-/**
- * Mengambil logo untuk kop berkas. Bila gagal (berkasnya hilang, jaringan putus, atau
- * pemasok gambar melarang pembacaan lintas situs) hasilnya null — kopnya tetap dibuat
- * memakai tulisan saja, jadi laporan tidak pernah gagal hanya karena logo.
- */
-async function ambilLogo(url?: string): Promise<Logo | null> {
-  if (!url) return null;
-  if (logoTersimpan !== undefined) return logoTersimpan;
-
-  let alamat = "";
-  try {
-    const jawab = await fetch(url, { credentials: "same-origin" });
-    if (!jawab.ok) throw new Error("logo tidak terbaca");
-    const isi = await jawab.blob();
-    alamat = URL.createObjectURL(isi);
-
-    const muat = (denganCors: boolean) =>
-      new Promise<HTMLImageElement>((selesai, gagal) => {
-        const gambar = new Image();
-        if (denganCors) gambar.crossOrigin = "anonymous";
-        gambar.onload = () => selesai(gambar);
-        gambar.onerror = () => gagal(new Error("logo tidak bisa ditampilkan"));
-        gambar.src = alamat;
-      });
-
-    const gambar = await muat(false);
-    const rasio =
-      gambar.naturalWidth && gambar.naturalHeight ? gambar.naturalWidth / gambar.naturalHeight : 1;
-
-    /* Logo diperkecil lebih dulu: gambar besar membuat berkas PDF ikut membengkak. */
-    const bagi = (nama: HTMLImageElement) => {
-      const sisi = 128;
-      const lebar =
-        nama.naturalWidth >= nama.naturalHeight ? sisi : Math.max(1, Math.round(sisi * rasio));
-      const tinggi =
-        nama.naturalWidth >= nama.naturalHeight ? Math.max(1, Math.round(sisi / rasio)) : sisi;
-      const kanvas = document.createElement("canvas");
-      kanvas.width = lebar;
-      kanvas.height = tinggi;
-      const konteks = kanvas.getContext("2d");
-      if (!konteks) throw new Error("kanvas tidak tersedia");
-      konteks.drawImage(nama, 0, 0, lebar, tinggi);
-      return kanvas.toDataURL("image/png");
-    };
-
-    let dataUrl: string;
-    let format: "PNG" | "JPEG" = "PNG";
-
-    try {
-      dataUrl = bagi(gambar);
-    } catch {
-      /* Kanvas menolak gambar lintas situs tanpa izin: pakai berkas aslinya bila bisa. */
-      if (isi.type !== "image/png" && isi.type !== "image/jpeg")
-        throw new Error("logo tidak bisa dikecilkan");
-      format = isi.type === "image/jpeg" ? "JPEG" : "PNG";
-      dataUrl = await new Promise<string>((selesai, gagal) => {
-        const pembaca = new FileReader();
-        pembaca.onload = () => selesai(String(pembaca.result));
-        pembaca.onerror = () => gagal(new Error("logo gagal dibaca"));
-        pembaca.readAsDataURL(isi);
-      });
-    }
-
-    logoTersimpan = { dataUrl, format, rasio };
-    return logoTersimpan;
-  } catch {
-    logoTersimpan = null;
-    return null;
-  } finally {
-    if (alamat) URL.revokeObjectURL(alamat);
-  }
-}
-
 const UKURAN_CHIP = { lebar: 22, tinggi: 15 };
 
 /**
@@ -533,57 +482,45 @@ export async function buatLaporanPdf(
   /* Ruang di bawah tabel untuk catatan, legenda tanda, dan nomor halaman. */
   const tinggiKaki = 48;
 
-  const logo = await ambilLogo(opsi.logo);
-  /* Kop menyebut sekolah/kampusnya, bukan nama situs. */
+  const logo = await siapkanLogo(opsi.logo);
+  /* Nama unit dipakai pada kop halaman lanjutan dan kaki setiap halaman. */
   const badan = opsi.unit?.trim() || opsi.badan?.trim() || "";
 
-  /* ---------------------------------- kop ---------------------------------- */
-  const sisiLogo = 40;
-  let tepiKananKop = lebarHalaman - tepi;
-  if (logo) {
-    const lebarLogo = sisiLogo * logo.rasio;
-    dok.addImage(
-      logo.dataUrl,
-      logo.format,
-      lebarHalaman - tepi - lebarLogo,
-      24,
-      lebarLogo,
-      sisiLogo,
-      "logoKop",
-    );
-    tepiKananKop = lebarHalaman - tepi - lebarLogo - 10;
-  }
+  /*
+   * Kop berbentuk kop surat: logo di kiri, blok teks di tengah berisi judul laporan,
+   * nama sekolah/kampus, tahun akademik, alamat, serta nomor dan surel unit.
+   */
+  const yKop = gambarKop(
+    dok,
+    {
+      unit: opsi.unit,
+      badan: opsi.badan,
+      alamat: opsi.alamat,
+      kontak: opsi.kontak,
+      email: opsi.email,
+      judul: `Laporan ${opsi.judul}`,
+      tahunAkademik: opsi.tahunAkademik,
+      logo,
+    },
+    { tepi, lebarHalaman },
+  );
 
-  const dasarBadan = logo ? 41 : 33;
-  const lebarBadan = Math.max(120, lebarHalaman / 2 - (logo ? sisiLogo * logo.rasio + 10 : 0));
-  dok.setFont("helvetica", "bold");
-  dok.setFontSize(11.5);
-  dok.setTextColor(WARNA.persis);
-  /* Nama sekolah/madrasah/kampus biasanya panjang, jadi dibungkus dua baris bila perlu. */
-  dok.text(dok.splitTextToSize(badan, lebarBadan), tepiKananKop, dasarBadan, { align: "right" });
-
-  dok.setFont("helvetica", "bold");
-  dok.setFontSize(14);
-  dok.setTextColor(WARNA.persis);
-  dok.text(`Laporan ${opsi.judul}`, tepi, 36);
-
+  /* Keterangan laporan di bawah garis kop, bukan di dalam kop. */
   dok.setFont("helvetica", "normal");
-  dok.setFontSize(8.5);
+  dok.setFontSize(8);
   dok.setTextColor(WARNA.tintaMuda);
-  /* Nama sekolah sudah tampil besar di kanan kop, jadi tidak diulang di baris ini. */
-  dok.text(barisKeterangan(laporan, { ...opsi, unit: undefined }), tepi, 50);
-
+  dok.text(barisKeterangan(laporan, { ...opsi, unit: undefined }), tepi, yKop + 14, {
+    baseline: "top",
+  });
   dok.setFontSize(7.5);
   dok.setTextColor(WARNA.abuAbu);
-  dok.text(`Diekspor ${tanggalIndo()}${opsi.keterangan ? ` · ${opsi.keterangan}` : ""}`, tepi, 61);
-
-  dok.setDrawColor(WARNA.persis);
-  dok.setLineWidth(1.4);
-  dok.line(tepi, 72, lebarHalaman - tepi, 72);
-  dok.setDrawColor(WARNA.garis);
-  dok.setLineWidth(0.6);
-  dok.line(tepi, 74.5, lebarHalaman - tepi, 74.5);
-  dok.setLineWidth(0.5);
+  dok.text(
+    `Diekspor ${tanggalIndo()}${opsi.keterangan ? ` · ${opsi.keterangan}` : ""}`,
+    lebarHalaman - tepi,
+    yKop + 14,
+    { align: "right", baseline: "top" },
+  );
+  const ySetelahKop = yKop + 26;
 
   /* ------------------------------ angka ringkas ------------------------------ */
   const kartu = [
@@ -620,7 +557,7 @@ export async function buatLaporanPdf(
   ];
 
   const tinggiKartu = 34;
-  const yKartu = 84;
+  const yKartu = ySetelahKop;
   const lebarKartu = (lebarIsi - 16) / 3;
 
   kartu.forEach((k, urutan) => {
@@ -691,7 +628,7 @@ export async function buatLaporanPdf(
   const nomorKolomSisa = kolom.length + 2;
 
   autoTable(dok, {
-    startY: 132,
+    startY: yKartu + tinggiKartu + 14,
     margin: { top: 58, left: tepi, right: tepi, bottom: tinggiKaki + 8 },
     tableWidth: "auto",
     head: [["Nama", ...kolom.map((k) => k.label), "Total lunas", "Sisa tunggakan"]],
@@ -765,7 +702,7 @@ export async function buatLaporanPdf(
       if (logo) {
         dok.addImage(
           logo.dataUrl,
-          logo.format,
+          "PNG",
           lebarHalaman - tepi - lebarLogoLanjutan,
           y - 13,
           lebarLogoLanjutan,

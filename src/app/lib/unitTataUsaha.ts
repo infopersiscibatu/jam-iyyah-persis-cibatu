@@ -64,7 +64,8 @@ export type StatistikTataUsaha = {
   };
 };
 
-export const ambilStatistikTataUsaha = () => mintaUnit<StatistikTataUsaha>("/api/unit/tata-usaha/statistik");
+export const ambilStatistikTataUsaha = () =>
+  mintaUnit<StatistikTataUsaha>("/api/unit/tata-usaha/statistik");
 
 export const LABEL_TAGIHAN: Record<string, string> = {
   belum: "Belum bayar",
@@ -111,7 +112,9 @@ export type IsianKategori = {
 };
 
 export const daftarKategori = () =>
-  mintaUnit<{ ok: boolean; kategori: KategoriTagihan[]; total: number }>("/api/unit/tata-usaha/kategori");
+  mintaUnit<{ ok: boolean; kategori: KategoriTagihan[]; total: number }>(
+    "/api/unit/tata-usaha/kategori",
+  );
 
 export const tambahKategori = (isian: IsianKategori) =>
   mintaUnit<{ ok: boolean; kategori: KategoriTagihan[] }>("/api/unit/tata-usaha/kategori", {
@@ -120,10 +123,13 @@ export const tambahKategori = (isian: IsianKategori) =>
   });
 
 export const ubahKategori = (id: string, isian: IsianKategori & { aktif: boolean }) =>
-  mintaUnit<{ ok: boolean; kategori: KategoriTagihan[] }>(`/api/unit/tata-usaha/kategori/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    body: JSON.stringify(isian),
-  });
+  mintaUnit<{ ok: boolean; kategori: KategoriTagihan[] }>(
+    `/api/unit/tata-usaha/kategori/${encodeURIComponent(id)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(isian),
+    },
+  );
 
 export const hapusKategori = (id: string) =>
   mintaUnit<{
@@ -163,7 +169,9 @@ export type JawabanSiswaTagihan = {
   siswa: SiswaTagihan[];
 };
 
-export const daftarSiswaTagihan = (opsi: { cari?: string; saring?: string; batas?: number; lewat?: number } = {}) => {
+export const daftarSiswaTagihan = (
+  opsi: { cari?: string; saring?: string; batas?: number; lewat?: number } = {},
+) => {
   const q = new URLSearchParams({
     saring: opsi.saring ?? "semua",
     batas: String(opsi.batas ?? 60),
@@ -193,7 +201,9 @@ export type JawabanTagihanKategori = {
 };
 
 export const tagihanKategori = (id: string) =>
-  mintaUnit<JawabanTagihanKategori>(`/api/unit/tata-usaha/kategori/${encodeURIComponent(id)}/tagihan`);
+  mintaUnit<JawabanTagihanKategori>(
+    `/api/unit/tata-usaha/kategori/${encodeURIComponent(id)}/tagihan`,
+  );
 
 export type BulanSiswa = {
   bulan: string;
@@ -252,11 +262,19 @@ export type DetailSiswaTagihan = {
 };
 
 /** Tagihan satu bulan pada kategori bulanan (mis. SPP bulan yang terlewat). */
-export const buatTagihanBulanan = (isian: { santriId: string; kategoriId: string; bulan: string; jumlah?: string }) =>
-  mintaUnit<{ ok: boolean; id: string; sudahAda?: boolean; pesan: string }>("/api/unit/tata-usaha/tagihan/bulanan", {
-    method: "POST",
-    body: JSON.stringify(isian),
-  });
+export const buatTagihanBulanan = (isian: {
+  santriId: string;
+  kategoriId: string;
+  bulan: string;
+  jumlah?: string;
+}) =>
+  mintaUnit<{ ok: boolean; id: string; sudahAda?: boolean; pesan: string }>(
+    "/api/unit/tata-usaha/tagihan/bulanan",
+    {
+      method: "POST",
+      body: JSON.stringify(isian),
+    },
+  );
 
 export const detailSiswaTagihan = (id: string, tahun?: number) =>
   mintaUnit<DetailSiswaTagihan>(
@@ -281,7 +299,10 @@ export const buatTagihan = (isian: {
     notifikasi?: { perangkat: number; terkirim: number } | null;
   }>("/api/unit/tata-usaha/tagihan", { method: "POST", body: JSON.stringify(isian) });
 
-export const ubahTagihan = (id: string, isian: { jumlah: string; jatuhTempo: string; keterangan: string }) =>
+export const ubahTagihan = (
+  id: string,
+  isian: { jumlah: string; jatuhTempo: string; keterangan: string },
+) =>
   mintaUnit<{ ok: boolean }>(`/api/unit/tata-usaha/tagihan/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(isian),
@@ -369,10 +390,13 @@ export const verifikasiPembayaran = (id: string) =>
   );
 
 export const tolakPembayaran = (id: string, catatan: string) =>
-  mintaUnit<{ ok: boolean; pesan: string }>(`/api/unit/tata-usaha/pembayaran/${encodeURIComponent(id)}/tolak`, {
-    method: "POST",
-    body: JSON.stringify({ catatan }),
-  });
+  mintaUnit<{ ok: boolean; pesan: string }>(
+    `/api/unit/tata-usaha/pembayaran/${encodeURIComponent(id)}/tolak`,
+    {
+      method: "POST",
+      body: JSON.stringify({ catatan }),
+    },
+  );
 
 /** Catat pembayaran yang diterima bendahara; menunggu verifikasi sebelum tagihan lunas. */
 export const catatPembayaran = (
@@ -435,7 +459,8 @@ export type IsianMetode = {
   aktif: boolean;
 };
 
-export const daftarMetodeTU = () => mintaUnit<{ ok: boolean; metode: MetodeUnit[] }>("/api/unit/tata-usaha/metode");
+export const daftarMetodeTU = () =>
+  mintaUnit<{ ok: boolean; metode: MetodeUnit[] }>("/api/unit/tata-usaha/metode");
 
 export const tambahMetodeTU = (isian: IsianMetode) =>
   mintaUnit<{ ok: boolean; id: string; pesan: string }>("/api/unit/tata-usaha/metode", {
@@ -444,15 +469,21 @@ export const tambahMetodeTU = (isian: IsianMetode) =>
   });
 
 export const ubahMetodeTU = (id: string, isian: IsianMetode) =>
-  mintaUnit<{ ok: boolean; pesan: string }>(`/api/unit/tata-usaha/metode/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    body: JSON.stringify(isian),
-  });
+  mintaUnit<{ ok: boolean; pesan: string }>(
+    `/api/unit/tata-usaha/metode/${encodeURIComponent(id)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(isian),
+    },
+  );
 
 export const hapusMetodeTU = (id: string) =>
-  mintaUnit<{ ok: boolean; pesan: string }>(`/api/unit/tata-usaha/metode/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+  mintaUnit<{ ok: boolean; pesan: string }>(
+    `/api/unit/tata-usaha/metode/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    },
+  );
 
 /** Identitas peserta lulus yang riwayatnya dibuka dari tabel Lunas. */
 export type PesertaLulus = {
@@ -577,6 +608,8 @@ export type JawabanLaporan = {
     jumlahTagihan: number;
   };
   tahun: number;
+  /** Tahun ajaran aktif, mis. "2026/2027" — dipakai kop berkas laporan. */
+  tahunAjaran?: string;
   tahunPilihan: number[];
   bulanan: boolean;
   kolom: KolomLaporan[];
@@ -598,7 +631,8 @@ export type JawabanLaporan = {
 };
 
 /** Daftar laporan yang bisa dipilih petugas tata usaha. */
-export const daftarLaporanTU = () => mintaUnit<JawabanPilihanLaporan>("/api/unit/tata-usaha/laporan");
+export const daftarLaporanTU = () =>
+  mintaUnit<JawabanPilihanLaporan>("/api/unit/tata-usaha/laporan");
 
 /** Tabel satu laporan: kolom bulan, total lunas, dan sisa tunggakan tiap peserta. */
 export const laporanKategoriTU = (
