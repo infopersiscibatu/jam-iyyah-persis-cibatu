@@ -10,6 +10,7 @@ import TabelSiswa from "./unit/TabelSiswa";
 import TabelAlumni from "./unit/TabelAlumni";
 import Nilai from "./unit/Nilai";
 import Tahfidz from "./unit/Tahfidz";
+import Absensi from "./unit/Absensi";
 import MataPelajaran from "./unit/MataPelajaran";
 import Kelas from "./unit/Kelas";
 import Jurusan from "./unit/Jurusan";
@@ -31,23 +32,27 @@ const menuUnit = (t: Istilah): MenuUnit[] => {
     .split(" ")
     .map((k) => k.charAt(0).toUpperCase() + k.slice(1))
     .join(" ");
+  const kampus = t.unit === "kampus";
   const daftar: MenuUnit[] = [
     { id: "dashboard", label: "Dashboard", ikon: "home" },
     { id: "siswa", label: t.sebutan, ikon: "users" },
     { id: "kelas", label: "Kelas", ikon: "school" },
     { id: "nilai", label: "Nilai", ikon: "award" },
-    { id: "tahfidz", label: "Tahfidz", ikon: "book-open" },
+    /* Tahfidz tidak dipakai pada jenjang kampus: digantikan menu Absensi. */
+    ...(kampus ? [] : [{ id: "tahfidz", label: "Tahfidz", ikon: "book-open" } as MenuUnit]),
     { id: "mapel", label: mapel, ikon: "clipboard" },
     { id: "alumni", label: "Alumni", ikon: "graduation-cap" },
   ];
 
   /* Data kampus hanya berlaku pada jenjang perguruan tinggi: program studi,
-     dosen beserta mata kuliah yang diampu, dan staf beserta jabatannya. */
-  if (t.unit === "kampus") {
+     dosen beserta mata kuliah yang diampu, staf beserta jabatannya, dan rekap
+     absensi wajah dosen/staf. */
+  if (kampus) {
     daftar.push(
       { id: "jurusan", label: t.jurusan, ikon: "grad", grup: "Data Kampus" },
       { id: "dosen", label: "Dosen", ikon: "users", grup: "Data Kampus" },
       { id: "staf", label: "Staf", ikon: "user", grup: "Data Kampus" },
+      { id: "absensi", label: "Absensi", ikon: "clock", grup: "Data Kampus" },
     );
   }
 
@@ -132,6 +137,7 @@ export default function HalamanUnitSekolah({
         {menu === "kelas" ? <Kelas /> : null}
         {menu === "nilai" ? <Nilai onBukaMenu={pilihMenu} /> : null}
         {menu === "tahfidz" ? <Tahfidz /> : null}
+        {menu === "absensi" ? <Absensi /> : null}
         {menu === "mapel" ? <MataPelajaran onBukaMenu={pilihMenu} /> : null}
         {menu === "alumni" ? <TabelAlumni /> : null}
         {menu === "jurusan" ? <Jurusan onBukaMenu={pilihMenu} /> : null}
