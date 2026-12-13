@@ -889,6 +889,8 @@ function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
         {
           siswa: {
             nama: mahasiswa.nama,
+            /* Semester mahasiswa (dari menu Kelas), bukan nama kelasnya. */
+            semester: nomor ?? mahasiswa.semester ?? undefined,
             kelas: mahasiswa.kelas,
             prodi:
               data.lingkup?.prodi?.nama ||
