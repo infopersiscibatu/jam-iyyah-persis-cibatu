@@ -19,7 +19,24 @@ async function bacaTanda(tanya, kunci) {
   return rows[0] ? rows[0].nilai : null;
 }
 
-async function siapkanSkema() {}
+/**
+ * Penyesuaian skema yang aman dijalankan berulang.
+ *
+ * Kolom `semester` menyimpan semester tempat mata kuliah ditawarkan (1–8) pada
+ * jenjang perguruan tinggi. Ditambahkan di sini supaya menu Mata Kuliah bisa dipakai
+ * tanpa menjalankan migrasi manual lebih dahulu.
+ */
+async function siapkanSkema(tanya) {
+  /* Gagal menambah kolom tidak boleh menghentikan layanan; cukup dicatat. */
+  try {
+    await tanya("alter table public.mata_pelajaran add column if not exists semester smallint");
+    await tanya(
+      "create index if not exists mata_pelajaran_semester_idx on public.mata_pelajaran (jenjang_id, semester)",
+    );
+  } catch (e) {
+    console.error("Kolom semester mata_pelajaran belum siap:", e.message);
+  }
+}
 
 async function isiBenih(tanya) {
   // Data contoh dinonaktifkan atas permintaan pemilik: database dibiarkan kosong
