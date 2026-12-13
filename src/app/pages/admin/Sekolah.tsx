@@ -190,6 +190,14 @@ export function NamaSekolah() {
 
   const pilihLogo = async (berkas: File | undefined) => {
     if (!berkas) return;
+    /* Logo wajib PNG: hanya PNG yang menyimpan latar transparan, sehingga kop berkas bersih. */
+    if (berkas.type !== "image/png") {
+      setPesan({
+        tipe: "galat",
+        teks: "Logo harus berkas PNG dengan latar transparan. Simpan dulu gambarnya sebagai PNG, lalu unggah lagi.",
+      });
+      return;
+    }
     if (berkas.size > 10 * 1024 * 1024) {
       setPesan({ tipe: "galat", teks: "Berkas terlalu besar. Batas maksimal 10 MB." });
       return;
@@ -548,7 +556,7 @@ export function NamaSekolah() {
           <input
             ref={logoRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept="image/png"
             className="hidden"
             data-testid="berkas-logo-sekolah"
             onChange={(e) => {
@@ -558,9 +566,10 @@ export function NamaSekolah() {
             }}
           />
           <p className="text-justify text-[10px] leading-relaxed text-ink-400">
-            Gambar persegi atau logo transparan (PNG) paling nyaman. Ukuran paling besar 10 MB. Logo
-            ini tampil di kepala panel Admin {kosa.statUnit}, SPMB, dan Tata Usaha unit ini, serta
-            di kop setiap berkas PDF/Excel yang mereka ekspor.
+            Wajib berkas <span className="font-semibold">PNG berlatar transparan</span> supaya kop
+            berkas bersih tanpa kotak putih. Ukuran paling besar 10 MB. Logo ini tampil di kepala
+            panel Admin {kosa.statUnit}, SPMB, dan Tata Usaha unit ini, serta di kop setiap berkas
+            PDF/Excel yang mereka ekspor.
           </p>
         </section>
 
