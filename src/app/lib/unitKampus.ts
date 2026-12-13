@@ -23,18 +23,12 @@ export type DosenUnit = {
   nama: string;
   /** Mata kuliah yang diampu, diambil dari menu Mata Kuliah jenjang kampus ini. */
   mapel: MapelPilihan[];
-  /** Sudah menyimpan sidik wajah untuk absensi (#/absensi/kampus). */
-  punyaWajah?: boolean;
-  wajahDiperbarui?: string | null;
 };
 
 export type StafUnit = {
   id: string;
   nama: string;
   jabatan: string;
-  /** Sudah menyimpan sidik wajah untuk absensi (#/absensi/kampus). */
-  punyaWajah?: boolean;
-  wajahDiperbarui?: string | null;
 };
 
 type JawabanJurusan = { ok: boolean; jurusan: JurusanUnit[]; pesan?: string };
@@ -93,20 +87,23 @@ export const hapusStafUnit = (id: string) =>
 
 /* --------------------------------- absensi --------------------------------- */
 
+/** Mode kehadiran: offline (hadir di kampus) atau online (hadir daring). */
+export type ModeKehadiran = "offline" | "online";
+
 /** Satu catatan kehadiran pada satu tanggal. */
 export type CatatanAbsensi = {
   /** Id catatan kehadiran — dipakai bila catatan perlu dihapus. */
   id: string;
   /** Jam masuk WIB, mis. "07:12". */
   jam: string;
+  /** Macam kehadiran: ceklis untuk offline, tulisan "Online" untuk daring. */
+  mode: ModeKehadiran;
 };
 
 /** Satu baris daftar hadir: satu orang, satu bulan. */
 export type OrangAbsensi = {
   id: string;
   nama: string;
-  /** Sudah menyimpan sidik wajah, jadi bisa tercatat di layar absensi. */
-  punyaWajah: boolean;
   /** Nama ini juga terdaftar pada daftar dosen/staf yang lain. */
   ganda?: boolean;
   /** Tanggal (1–31) → catatan kehadiran pada tanggal itu. */
@@ -130,7 +127,8 @@ export type RekapAbsensiUnit = {
   ringkas: {
     dosen: number;
     staf: number;
-    berwajah: number;
+    /** Catatan kehadiran yang dicatat daring (mode online). */
+    online: number;
     hadirDosen: number;
     hadirStaf: number;
     catatan: number;
@@ -143,7 +141,7 @@ export type RekapAbsensiUnit = {
 export const daftarAbsensiUnit = (bulan: string) =>
   mintaUnit<RekapAbsensiUnit>(`${akar}/absensi?bulan=${encodeURIComponent(bulan)}`);
 
-/** Hapus satu catatan kehadiran (mis. wajah orang lain ikut tercatat). */
+/** Hapus satu catatan kehadiran (mis. orang lain ikut tercatat). */
 export const hapusAbsensiUnit = (id: string) =>
   mintaUnit<{ ok: boolean; pesan?: string }>(`${akar}/absensi/${encodeURIComponent(id)}`, {
     method: "DELETE",
