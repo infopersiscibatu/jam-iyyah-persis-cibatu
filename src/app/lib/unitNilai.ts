@@ -38,12 +38,41 @@ export type SetoranUnit = {
   terbitPada: string | null;
 };
 
+/**
+ * Lingkup mata kuliah seorang mahasiswa.
+ *
+ * Mata kuliah dikelompokkan menurut semester dan program studi pada menu Mata Kuliah.
+ * Semester & program studi mahasiswa dibaca dari kelas dan programnya pada menu Kelas,
+ * sehingga menu Nilai hanya memuat mata kuliah yang sesuai keduanya.
+ */
+export type LingkupNilai = {
+  /** true bila jenjangnya perguruan tinggi — satu-satunya jenjang yang memakai semester & prodi. */
+  kampus: boolean;
+  /** Petugas sengaja membuka seluruh mata kuliah, bukan hanya lingkup peserta ini. */
+  semua: boolean;
+  /** Kelas/semester peserta apa adanya, mis. "1" atau "PAI 3A". */
+  kelas: string;
+  /** Semester mahasiswa yang dibaca dari kelasnya (menu Kelas); null bila belum terbaca. */
+  semester: number | null;
+  /** Program studi mahasiswa, dibaca dari data peserta; null bila belum diisi. */
+  prodi: { id: string; nama: string } | null;
+};
+
 export type MuatanNilai = {
   ok: boolean;
   semesterBerjalan?: string;
   siswa: { id: string; nama: string; kelas: string; jenjang: string };
-  /** Mata pelajaran/mata kuliah yang terdaftar pada jenjang ini (menu Mata Pelajaran). */
-  mapel: { id: string; nama: string }[];
+  /** Mata pelajaran/mata kuliah pilihan menu Nilai — sudah mengikuti lingkup peserta ini. */
+  mapel: {
+    id: string;
+    nama: string;
+    /** Semester mata kuliah (0 bila tidak dipakai), untuk keterangan pilihan. */
+    semester?: number;
+    /** Program studi pemilik mata kuliah; kosong untuk MKU dan jenjang tanpa prodi. */
+    jurusan?: string;
+  }[];
+  /** Lingkup semester & program studi peserta; kosong pada jawaban lama (sebelum pembaruan). */
+  lingkup?: LingkupNilai;
   nilai: NilaiUnit[];
   /** Tahfidz hanya berisi catatan setoran — tanpa capaian/target. */
   tahfidz: { setoran: SetoranUnit[] };
@@ -57,8 +86,14 @@ export type MuatanNilai = {
   notifikasi?: { perangkat: number; terkirim: number } | null;
 };
 
-export const ambilNilaiSiswa = (santriId: string) =>
-  mintaUnit<MuatanNilai>(`/api/unit/sekolah/nilai/${encodeURIComponent(santriId)}`);
+/**
+ * Nilai & catatan satu peserta. `semua` membuka seluruh mata kuliah jenjang — dipakai
+ * bila petugas ingin mengisi nilai di luar semester/prodi peserta tersebut.
+ */
+export const ambilNilaiSiswa = (santriId: string, opsi?: { semua?: boolean }) =>
+  mintaUnit<MuatanNilai>(
+    `/api/unit/sekolah/nilai/${encodeURIComponent(santriId)}${opsi?.semua ? "?semua=1" : ""}`,
+  );
 
 export const simpanNilaiUnit = (isian: {
   santriId: string;
@@ -67,26 +102,35 @@ export const simpanNilaiUnit = (isian: {
   nilai: string;
   predikat?: string;
   semester?: string;
+  /** Pertahankan seluruh mata kuliah pada jawaban (bukan hanya lingkup peserta). */
+  semua?: boolean;
 }) =>
   mintaUnit<MuatanNilai>("/api/unit/sekolah/nilai", {
     method: "POST",
     body: JSON.stringify(isian),
   });
 
-export const ubahNilaiUnit = (id: string, isian: { nilai: string; predikat?: string; semester?: string }) =>
+export const ubahNilaiUnit = (
+  id: string,
+  isian: { nilai: string; predikat?: string; semester?: string; semua?: boolean },
+) =>
   mintaUnit<MuatanNilai>(`/api/unit/sekolah/nilai/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(isian),
   });
 
-export const hapusNilaiUnit = (id: string) =>
-  mintaUnit<MuatanNilai>(`/api/unit/sekolah/nilai/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const hapusNilaiUnit = (id: string, semua?: boolean) =>
+  mintaUnit<MuatanNilai>(`/api/unit/sekolah/nilai/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    /* Sertakan penanda lingkup supaya jawabannya memakai daftar mata kuliah yang sama. */
+    body: JSON.stringify({ semua: semua === true }),
+  });
 
 /** Terbitkan seluruh nilai yang masih berupa rancangan, lalu beri tahu HP wali. */
-export const terbitkanNilaiUnit = (santriId: string) =>
+export const terbitkanNilaiUnit = (santriId: string, semua?: boolean) =>
   mintaUnit<MuatanNilai>("/api/unit/sekolah/nilai/terbit", {
     method: "POST",
-    body: JSON.stringify({ santriId }),
+    body: JSON.stringify({ santriId, semua: semua === true }),
   });
 
 export const tambahSetoranTahfidz = (isian: {
