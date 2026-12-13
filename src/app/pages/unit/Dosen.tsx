@@ -11,23 +11,20 @@ import {
   tambahDosenUnit,
   ubahDosenUnit,
   type DosenUnit,
-  type MapelPilihan,
 } from "../../lib/unitKampus";
 import { KerangkaDaftar } from "../../components/Kerangka";
 
 /**
  * Menu Dosen di Admin Kampus.
  *
- * Isiannya hanya nama dosen dan mata kuliah yang diampu. Pilihan mata kuliah diambil
- * dari menu Mata Kuliah jenjang kampus ini, jadi namanya selalu seragam dengan yang
- * dipakai pada menu Nilai.
+ * Isiannya hanya nama dosen — tidak lagi dihubungkan dengan mata kuliah yang diampu,
+ * karena mata kuliah pada menu Nilai sudah ditentukan oleh semester dan program studi
+ * mahasiswanya. Kehadiran dosen tetap dicatat di layar absensi kampus.
  */
-export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => void }) {
+export default function Dosen() {
   const t = useIstilah();
-  const judulMapel = t.materiKecil === "mata kuliah" ? "Mata Kuliah" : "Mata Pelajaran";
 
   const [daftar, setDaftar] = useState<DosenUnit[]>([]);
-  const [mapel, setMapel] = useState<MapelPilihan[]>([]);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
   const [pesan, setPesan] = useState<string | null>(null);
@@ -36,7 +33,7 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
     buka: false,
     sunting: null,
   });
-  const [isian, setIsian] = useState<{ nama: string; mapel: string[] }>({ nama: "", mapel: [] });
+  const [nama, setNama] = useState("");
   const [sibuk, setSibuk] = useState(false);
 
   const muat = useCallback(async () => {
@@ -45,7 +42,6 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
     try {
       const jawab = await daftarDosenUnit();
       setDaftar(jawab.dosen);
-      setMapel(jawab.mapel);
     } catch (e) {
       setGalat(e instanceof Error ? e.message : "Daftar dosen belum bisa dimuat.");
     } finally {
@@ -59,20 +55,11 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
 
   const bukaBorang = (sunting: DosenUnit | null) => {
     setBorang({ buka: true, sunting });
-    setIsian({
-      nama: sunting?.nama ?? "",
-      mapel: sunting?.mapel.map((m) => m.id) ?? [],
-    });
+    setNama(sunting?.nama ?? "");
   };
 
-  const alihMapel = (id: string) =>
-    setIsian((b) => ({
-      ...b,
-      mapel: b.mapel.includes(id) ? b.mapel.filter((x) => x !== id) : [...b.mapel, id],
-    }));
-
   const simpan = async () => {
-    const bersih = isian.nama.trim();
+    const bersih = nama.trim();
     if (bersih.length < 3) {
       setGalat("Nama dosen minimal 3 huruf.");
       return;
@@ -80,12 +67,10 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
     setSibuk(true);
     setGalat(null);
     try {
-      const kirim = { nama: bersih, mapel: isian.mapel };
       const jawab = borang.sunting
-        ? await ubahDosenUnit(borang.sunting.id, kirim)
-        : await tambahDosenUnit(kirim);
+        ? await ubahDosenUnit(borang.sunting.id, { nama: bersih })
+        : await tambahDosenUnit({ nama: bersih });
       setDaftar(jawab.dosen);
-      setMapel(jawab.mapel);
       setPesan(jawab.pesan ?? "Data tersimpan.");
       beritahu("sukses", jawab.pesan ?? "Data tersimpan.");
       setBorang({ buka: false, sunting: null });
@@ -121,10 +106,7 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
   const disaring = daftar.filter((d) => {
     const kata = cari.trim().toLowerCase();
     if (!kata) return true;
-    return (
-      d.nama.toLowerCase().includes(kata) ||
-      d.mapel.some((m) => m.nama.toLowerCase().includes(kata))
-    );
+    return d.nama.toLowerCase().includes(kata);
   });
 
   return (
@@ -132,7 +114,7 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
       <section className="rounded-2xl border border-black/[0.08] bg-white p-4">
         <KepalaKartu
           judul="Dosen"
-          keterangan={`Data dosen ${t.statUnit} ini: nama dan mata kuliah yang diampu. Pilihan mata kuliah diambil dari menu ${judulMapel}.`}
+          keterangan={`Data dosen ${t.statUnit} ini. Cukup nama dosen — tanpa mata kuliah yang diampu.`}
           tombol={
             <button
               type="button"
@@ -149,25 +131,6 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
         {galat ? <Pesan tipe="galat" teks={galat} /> : null}
         {pesan ? <Pesan tipe="sukses" teks={pesan} /> : null}
 
-        {mapel.length === 0 ? (
-          <p className="mt-3 rounded-xl bg-cream-100 px-3 py-2 text-justify text-[10.5px] leading-relaxed text-persis-900">
-            Belum ada {t.materiKecil} pada jenjang ini.{" "}
-            {onBukaMenu ? (
-              <button
-                type="button"
-                data-testid="dosen-ke-mapel"
-                onClick={() => onBukaMenu("mapel")}
-                className="font-bold underline"
-              >
-                Buka menu {judulMapel}
-              </button>
-            ) : (
-              `Buka menu ${judulMapel}`
-            )}{" "}
-            untuk mendata {t.materiKecil} lebih dahulu, lalu kembali ke halaman ini.
-          </p>
-        ) : null}
-
         <label className="mt-3 block">
           <span className="field-label">Cari dosen</span>
           <input
@@ -175,7 +138,7 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
             data-testid="dosen-cari"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
-            placeholder="Nama dosen atau mata kuliah"
+            placeholder="Nama dosen"
             className="w-full rounded-xl border border-black/[0.10] bg-white px-3.5 py-2.5 text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400 focus:border-persis-800/40"
           />
         </label>
@@ -194,23 +157,13 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
         ) : (
           <ul className="mt-3 divide-y divide-black/[0.06] border-t border-black/[0.06]">
             {disaring.map((d) => (
-              <li key={d.id} data-testid={`dosen-baris-${d.id}`} className="flex items-start justify-between gap-3 py-2.5">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[12px] font-semibold text-ink-900">{d.nama}</span>
-                  {d.mapel.length > 0 ? (
-                    <span className="mt-1 flex flex-wrap gap-1">
-                      {d.mapel.map((m) => (
-                        <span
-                          key={m.id}
-                          className="rounded-full bg-cream-100 px-2 py-0.5 text-[9.5px] font-semibold text-persis-900"
-                        >
-                          {m.nama}
-                        </span>
-                      ))}
-                    </span>
-                  ) : (
-                    <span className="mt-1 block text-[10px] text-ink-400">belum ada mata kuliah</span>
-                  )}
+              <li
+                key={d.id}
+                data-testid={`dosen-baris-${d.id}`}
+                className="flex items-center justify-between gap-3 py-2.5"
+              >
+                <span className="min-w-0 flex-1 text-[12px] font-semibold text-ink-900">
+                  {d.nama}
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   <button
@@ -238,9 +191,8 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
         )}
 
         <p className="mt-3 border-t border-black/[0.06] pt-3 text-justify text-[10.5px] leading-relaxed text-ink-600">
-          {daftar.length} dosen terdaftar. Mata kuliah yang bisa dipilih berasal dari menu {judulMapel} jenjang{" "}
-          {t.unit} ini — tambahkan mata kuliah di sana bila belum ada pada daftar pilihan. Kehadiran dosen dicatat
-          lewat tombol Absen di{}
+          {daftar.length} dosen terdaftar di {t.unit} ini. Kehadiran dosen dicatat lewat tombol
+          Absen di{" "}
           <a
             href="#/absensi/kampus"
             target="_blank"
@@ -258,7 +210,7 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
         <Lembar
           testid="dosen-borang"
           judul={borang.sunting ? `Ubah ${borang.sunting.nama}` : "Tambah Dosen"}
-          keterangan="Isi nama dosen, lalu pilih mata kuliah yang diampu (boleh lebih dari satu)."
+          keterangan="Isi nama dosen, lalu tekan Simpan."
           onTutup={() => setBorang({ buka: false, sunting: null })}
           aksi={
             <button
@@ -275,55 +227,15 @@ export default function Dosen({ onBukaMenu }: { onBukaMenu?: (id: string) => voi
           <div className="space-y-3">
             <Kolom
               label="Nama dosen"
-              nilai={isian.nama}
+              nilai={nama}
               testid="dosen-nama"
               placeholder="mis. Dr. Ahmad Fauzi, M.Pd."
               maks={120}
-              onUbah={(v) => setIsian((b) => ({ ...b, nama: v }))}
+              onUbah={setNama}
             />
-
-            <div>
-              <span className="field-label">Mata kuliah yang diampu</span>
-              {mapel.length === 0 ? (
-                <p
-                  data-testid="dosen-mapel-kosong"
-                  className="mt-1 text-justify text-[10.5px] leading-relaxed text-ink-600"
-                >
-                  Belum ada {t.materiKecil} pada jenjang ini. Data {t.materiKecil} lebih dahulu pada menu{" "}
-                  {judulMapel}, lalu buka kembali borang ini.
-                </p>
-              ) : (
-                <div className="mt-1 flex flex-wrap gap-1.5" data-testid="dosen-mapel-pilihan">
-                  {mapel.map((m) => {
-                    const aktif = isian.mapel.includes(m.id);
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        data-testid={`dosen-mapel-${m.id}`}
-                        aria-pressed={aktif}
-                        onClick={() => alihMapel(m.id)}
-                        className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition ${
-                          aktif
-                            ? "border-persis-900 bg-persis-900 text-white"
-                            : "border-black/[0.12] bg-white text-ink-600"
-                        }`}
-                      >
-                        {aktif ? "✓ " : ""}
-                        {m.nama}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              <p className="mt-1.5 text-[10px] text-ink-400">
-                {isian.mapel.length} mata kuliah dipilih. Ketuk untuk memilih atau membatalkan.
-              </p>
-            </div>
           </div>
         </Lembar>
       ) : null}
-
     </div>
   );
 }
