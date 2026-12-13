@@ -212,68 +212,23 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
 
   /* ----------------------------------- dosen ----------------------------------- */
 
-  const daftarMapel = async (jenjangId) => {
-    const { rows } = await tanya(
-      "select id, nama from mata_pelajaran where jenjang_id = $1 and aktif order by kelompok nulls last, nama",
-      [jenjangId],
-    );
-    return rows.map((r) => ({ id: r.id, nama: r.nama ?? "" }));
-  };
-
+  /**
+   * Daftar dosen unit ini. Sejak mata kuliah ditentukan oleh semester dan program studi
+   * mahasiswa, dosen tidak lagi dihubungkan dengan mata kuliah — cukup namanya.
+   */
   const daftarDosen = async (unitId) => {
     const { rows } = await tanya(
-      `select d.id, d.nama, d.urutan,
-              coalesce(
-                (select json_agg(json_build_object('id', m.id, 'nama', m.nama) order by m.nama)
-                   from unit_dosen_mapel dm
-                   join mata_pelajaran m on m.id = dm.mapel_id
-                  where dm.dosen_id = d.id),
-                '[]'::json
-              ) as mapel
-         from unit_dosen d
-        where d.unit_id = $1
-        order by d.urutan, d.nama`,
+      "select id, nama from unit_dosen where unit_id = $1 order by urutan, nama",
       [unitId],
     );
-    return rows.map((r) => ({
-      id: r.id,
-      nama: r.nama ?? "",
-      mapel: Array.isArray(r.mapel) ? r.mapel : [],
-    }));
-  };
-
-  /** Mata kuliah yang dikirim borang: larik id, disaring agar hanya milik jenjang ini. */
-  const mapelSah = async (jenjangId, nilai) => {
-    const diminta = Array.isArray(nilai) ? nilai.map((x) => String(x).trim()).filter(Boolean) : [];
-    if (diminta.length === 0) return [];
-    const { rows } = await tanya(
-      "select id from mata_pelajaran where jenjang_id = $1 and id = any($2)",
-      [jenjangId, diminta],
-    );
-    return rows.map((r) => r.id);
-  };
-
-  const simpanMapelDosen = async (dosenId, mapelIds) => {
-    await tanya("delete from unit_dosen_mapel where dosen_id = $1", [dosenId]);
-    for (const mapelId of mapelIds) {
-      await tanya("insert into unit_dosen_mapel (dosen_id, mapel_id) values ($1, $2) on conflict do nothing", [
-        dosenId,
-        mapelId,
-      ]);
-    }
+    return rows.map((r) => ({ id: r.id, nama: r.nama ?? "" }));
   };
 
   app.get("/api/unit/kampus/dosen", async (req, res) => {
     try {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
-      const jenjangId = await jenjangUnit(sesi.unit_id);
-      if (!jenjangId) return res.status(404).json({ pesan: "Unit pendidikan tidak ditemukan." });
-      res.json({
-        ok: true,
-        dosen: await daftarDosen(sesi.unit_id),
-        mapel: await daftarMapel(jenjangId),
-      });
+      res.json({ ok: true, dosen: await daftarDosen(sesi.unit_id) });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
@@ -283,8 +238,6 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
     try {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
-      const jenjangId = await jenjangUnit(sesi.unit_id);
-      if (!jenjangId) return res.status(404).json({ pesan: "Unit pendidikan tidak ditemukan." });
 
       const nama = rapikan(req.body?.nama, 120);
       if (!nama) return res.status(400).json({ pesan: "Nama dosen belum diisi." });
@@ -308,12 +261,9 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
         nama,
         urutan,
       ]);
-      await simpanMapelDosen(id, await mapelSah(jenjangId, req.body?.mapel));
-
       res.json({
         ok: true,
         dosen: await daftarDosen(sesi.unit_id),
-        mapel: await daftarMapel(jenjangId),
         pesan: `Dosen ${nama} ditambahkan.`,
       });
     } catch (e) {
@@ -325,8 +275,6 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
     try {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
-      const jenjangId = await jenjangUnit(sesi.unit_id);
-      if (!jenjangId) return res.status(404).json({ pesan: "Unit pendidikan tidak ditemukan." });
 
       const dosen = await satu("select id, nama from unit_dosen where id = $1 and unit_id = $2", [
         String(req.params.id),
@@ -344,12 +292,10 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
       if (sama) return res.status(400).json({ pesan: `Dosen "${nama}" sudah terdaftar.` });
 
       await tanya("update unit_dosen set nama = $2, diperbarui = now() where id = $1", [dosen.id, nama]);
-      await simpanMapelDosen(dosen.id, await mapelSah(jenjangId, req.body?.mapel));
 
       res.json({
         ok: true,
         dosen: await daftarDosen(sesi.unit_id),
-        mapel: await daftarMapel(jenjangId),
         pesan: `Data dosen ${nama} diperbarui.`,
       });
     } catch (e) {
@@ -368,11 +314,9 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
       if (!dosen) return res.status(404).json({ pesan: "Dosen tidak ditemukan di kampus ini." });
 
       await tanya("delete from unit_dosen where id = $1", [dosen.id]);
-      const jenjangId = await jenjangUnit(sesi.unit_id);
       res.json({
         ok: true,
         dosen: await daftarDosen(sesi.unit_id),
-        mapel: jenjangId ? await daftarMapel(jenjangId) : [],
         pesan: `Dosen ${dosen.nama} dihapus.`,
       });
     } catch (e) {
