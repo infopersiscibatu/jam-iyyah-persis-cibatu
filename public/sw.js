@@ -11,7 +11,7 @@
    2. Menerima push dan menampilkan notifikasi di layar HP (bagian ini tidak
       diubah dari sebelumnya). */
 
-const VERSI = "v4";
+const VERSI = "v5";
 const KERANGKA = `persis-kerangka-${VERSI}`; /* Kerangka halaman: diganti tiap versi. */
 const ASET = "persis-aset"; /* Berkas gaya, skrip, dan gambar: bertahan antarversi. */
 
@@ -142,6 +142,9 @@ async function langsungAtauLuring(peristiwa, minta) {
   }
 }
 
+/** Selang tunggu jaringan sebelum kerangka tersimpan dipakai (milidetik). */
+const TENGGANG_JARINGAN = 1200;
+
 /** Minta semua jendela yang sedang terbuka memuat ulang halamannya sekali. */
 async function mintaMuatUlang() {
   const daftar = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -154,23 +157,42 @@ async function mintaMuatUlang() {
   }
 }
 
+/*
+ * Halaman pembuka.
+ *
+ * Versi terbaru selalu diminta ke jaringan lebih dahulu, dan kerangka tersimpan hanya
+ * dipakai bila jaringan tidak menjawab dalam sekejap (TENGGANG_JARINGAN). Sebelumnya
+ * kerangka tersimpan selalu dipakai lebih dahulu; akibatnya HP yang masih menyimpan
+ * halaman versi lama bisa terus memakai berkas yang sudah tidak ada di peladen dan
+ * halamannya tampak "memuat terus" — berbeda dengan HP lain yang singgahannya bersih.
+ */
 async function halaman(peristiwa, minta) {
   const khazanah = await caches.open(KERANGKA);
   const tersimpan = await khazanah.match("/");
 
-  const pembaruan = fetch(minta)
+  const jaringan = fetch(minta)
     .then((jawaban) => {
-      if (jawaban && jawaban.ok) return khazanah.put("/", jawaban.clone());
-      return null;
+      if (jawaban && jawaban.ok) {
+        return khazanah.put("/", jawaban.clone()).then(() => jawaban);
+      }
+      return jawaban;
     })
     .catch(() => null);
 
   if (tersimpan) {
-    peristiwa.waitUntil(pembaruan);
+    const cepat = await Promise.race([
+      jaringan,
+      new Promise((selesai) => setTimeout(() => selesai(null), TENGGANG_JARINGAN)),
+    ]);
+    if (cepat && cepat.ok) return cepat;
+    /* Jaringan lambat: kerangka tersimpan dipakai, versi barunya disimpan di belakang. */
+    peristiwa.waitUntil(jaringan.then(() => undefined));
     return tersimpan;
   }
 
-  await pembaruan;
+  const jawaban = await jaringan;
+  if (jawaban && jawaban.ok) return jawaban;
+
   const baru = await khazanah.match("/");
   if (baru) return baru;
 
