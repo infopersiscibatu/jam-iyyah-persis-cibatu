@@ -1,8 +1,8 @@
 import { mintaUnit } from "./unitSpmb";
 
 /**
- * Data kampus untuk halaman Admin Kampus: program studi (jurusan), dosen beserta
- * mata kuliah yang diampu, dan staf beserta jabatannya.
+ * Data kampus untuk halaman Admin Kampus: program studi (jurusan), daftar dosen, dan
+ * staf beserta jabatannya.
  *
  * Program studi memakai daftar yang sama dengan borang mahasiswa dan halaman jenjang
  * publik, sedangkan dosen dan staf disimpan per unit kampus.
@@ -16,13 +16,9 @@ export type JurusanUnit = {
   jumlah: number;
 };
 
-export type MapelPilihan = { id: string; nama: string };
-
 export type DosenUnit = {
   id: string;
   nama: string;
-  /** Mata kuliah yang diampu, diambil dari menu Mata Kuliah jenjang kampus ini. */
-  mapel: MapelPilihan[];
 };
 
 export type StafUnit = {
@@ -32,7 +28,7 @@ export type StafUnit = {
 };
 
 type JawabanJurusan = { ok: boolean; jurusan: JurusanUnit[]; pesan?: string };
-type JawabanDosen = { ok: boolean; dosen: DosenUnit[]; mapel: MapelPilihan[]; pesan?: string };
+type JawabanDosen = { ok: boolean; dosen: DosenUnit[]; pesan?: string };
 type JawabanStaf = { ok: boolean; staf: StafUnit[]; pesan?: string };
 
 const akar = "/api/unit/kampus";
@@ -57,10 +53,10 @@ export const hapusJurusanUnit = (id: string) =>
 
 export const daftarDosenUnit = () => mintaUnit<JawabanDosen>(`${akar}/dosen`);
 
-export const tambahDosenUnit = (isian: { nama: string; mapel: string[] }) =>
+export const tambahDosenUnit = (isian: { nama: string }) =>
   mintaUnit<JawabanDosen>(`${akar}/dosen`, { method: "POST", body: JSON.stringify(isian) });
 
-export const ubahDosenUnit = (id: string, isian: { nama: string; mapel: string[] }) =>
+export const ubahDosenUnit = (id: string, isian: { nama: string }) =>
   mintaUnit<JawabanDosen>(`${akar}/dosen/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(isian),
