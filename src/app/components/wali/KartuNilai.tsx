@@ -158,6 +158,10 @@ export default function KartuNilai({ data }: { data: DataWali }) {
           /* Kop berkas: nama dan logo sekolah/kampus ananda, bukan nama situs. */
           unit: data.santri.sekolah || identitas.namaLengkap || "",
           logo: data.santri.logo?.trim() || identitas.logo,
+          /* Alamat & kontak sekolah/kampus untuk kop surat. */
+          alamat: data.santri.unitAlamat?.trim() || identitas.alamat || "",
+          kontak: data.santri.unitKontak?.trim() || identitas.telepon || identitas.whatsapp || "",
+          email: data.santri.unitEmail?.trim() || identitas.email || "",
           judul: "Kartu Hasil Studi",
         },
         pilihan,
