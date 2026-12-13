@@ -568,68 +568,107 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
   });
 
   /* --------------------------------- absensi --------------------------------- */
-  /* Rekap kehadiran dosen & staf dari layar absensi wajah (#/absensi/kampus). */
+  /*
+   * Rekap kehadiran dosen & staf dari layar absensi wajah (#/absensi/kampus).
+   *
+   * Disajikan sebagai daftar hadir bulanan seperti di kertas: satu baris untuk setiap
+   * dosen/staf, satu kolom untuk setiap tanggal. Kolom yang terisi berarti orang itu
+   * hadir pada tanggal tersebut, beserta jam masuknya.
+   */
 
-  const TANGGAL_SAH = /^\d{4}-\d{2}-\d{2}$/;
+  const BULAN_SAH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-  const tanggalDiminta = (nilai, bawaan) => {
-    const teks = String(nilai ?? "").trim();
-    return TANGGAL_SAH.test(teks) ? teks : bawaan;
+  /** Bulan berjalan menurut waktu Indonesia (WIB) dalam bentuk YYYY-MM. */
+  const bulanBerjalan = async () =>
+    (await satu("select to_char(now() at time zone 'Asia/Jakarta', 'YYYY-MM') as bulan"))?.bulan ?? "";
+
+  /** Jumlah hari pada sebuah bulan ("2026-02" → 28). */
+  const jumlahHari = (bulan) => {
+    const [tahun, bln] = String(bulan).split("-").map((n) => Number.parseInt(n, 10));
+    if (!tahun || !bln) return 0;
+    return new Date(Date.UTC(tahun, bln, 0)).getUTCDate();
   };
 
-  const rekapAbsensi = async (unitId, tanggal) => {
-    const hariIni = await satu("select (now() at time zone 'Asia/Jakarta')::date::text as tanggal");
+  /** Dosen dan staf kampus — urutan dosen mengikuti menu Dosen, staf menurut nama. */
+  const daftarOrang = async (unitId) => {
+    const dosen = await tanya(
+      `select id, nama, (wajah is not null) as punya_wajah
+         from unit_dosen
+        where unit_id = $1
+        order by coalesce(urutan, 0), nama`,
+      [unitId],
+    );
+    const staf = await tanya(
+      `select id, nama, (wajah is not null) as punya_wajah
+         from unit_staf
+        where unit_id = $1
+        order by nama`,
+      [unitId],
+    );
+    return { dosen: dosen.rows, staf: staf.rows };
+  };
+
+  const rekapAbsensiBulan = async (unitId, bulan) => {
+    const jumlah = jumlahHari(bulan);
+    const orang = await daftarOrang(unitId);
 
     const { rows } = await tanya(
-      `select a.id::text as id, a.orang_id, a.nama, a.jenis,
-              to_char(a.masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam,
-              a.skor
+      `select a.id::text as id, a.jenis, a.orang_id,
+              extract(day from a.tanggal)::int as tanggal,
+              to_char(a.masuk at time zone 'Asia/Jakarta', 'HH24:MI') as jam
          from absensi_kampus a
-        where a.unit_id = $1 and a.tanggal = $2::date
-        order by a.masuk`,
-      [unitId, tanggal],
+        where a.unit_id = $1
+          and a.tanggal >= $2::date
+          and a.tanggal < ($2::date + interval '1 month')
+        order by a.tanggal, a.masuk`,
+      [unitId, `${bulan}-01`],
     );
 
-    const orang = await tanya(
-      `select 'dosen' as jenis, id, nama from unit_dosen where unit_id = $1
-       union all
-       select 'staf' as jenis, id, nama from unit_staf where unit_id = $1`,
-      [unitId],
-    );
-    /* Pencocokan memakai id orang (orang_id), bukan id baris absensi. */
-    const sudah = new Set(rows.map((r) => `${r.jenis}:${r.orang_id}`));
-    const belum = orang.rows
-      .filter((o) => !sudah.has(`${o.jenis}:${o.id}`))
-      .map((o) => ({ id: o.id, nama: o.nama ?? "", jenis: o.jenis }))
-      .sort((a, b) => a.jenis.localeCompare(b.jenis) || a.nama.localeCompare(b.nama));
+    /* Kehadiran dikumpulkan per orang: { "3": { id, jam }, "4": { … } } */
+    const peta = new Map();
+    for (const r of rows) {
+      const kunci = `${r.jenis}:${r.orang_id}`;
+      const isi = peta.get(kunci) ?? {};
+      isi[String(r.tanggal)] = { id: String(r.id), jam: r.jam ?? "" };
+      peta.set(kunci, isi);
+    }
 
-    const jumlah = (jenis) => orang.rows.filter((o) => o.jenis === jenis).length;
-    const hadirDosen = rows.filter((r) => r.jenis === "dosen").length;
-    const hadirStaf = rows.filter((r) => r.jenis === "staf").length;
-    const berwajah = await satu(
-      `select (select count(*)::int from unit_dosen where unit_id = $1 and wajah is not null)
-            + (select count(*)::int from unit_staf where unit_id = $1 and wajah is not null) as n`,
-      [unitId],
+    const baris = (jenis, daftar) =>
+      daftar.map((o) => {
+        const isi = peta.get(`${jenis}:${o.id}`) ?? {};
+        return {
+          id: String(o.id),
+          nama: o.nama ?? "",
+          punyaWajah: Boolean(o.punya_wajah),
+          /** Tanggal (1–31) → catatan kehadiran pada tanggal itu. */
+          hari: isi,
+          total: Object.keys(isi).length,
+        };
+      });
+
+    const dosen = baris("dosen", orang.dosen);
+    const staf = baris("staf", orang.staf);
+    const sekarang = await satu(
+      "select (now() at time zone 'Asia/Jakarta')::date::text as tanggal, to_char(now() at time zone 'Asia/Jakarta', 'YYYY-MM') as bulan",
     );
 
     return {
       ok: true,
-      tanggal,
-      hariIni: hariIni?.tanggal ?? null,
-      hadir: rows.map((r) => ({
-        id: String(r.id),
-        nama: r.nama ?? "",
-        jenis: r.jenis ?? "dosen",
-        jam: r.jam ?? "",
-        skor: r.skor === null || r.skor === undefined ? null : Number(r.skor),
-      })),
-      belum,
+      bulan,
+      /** Bulan hari ini menurut server — dipakai untuk tombol "Bulan ini". */
+      bulanIni: sekarang?.bulan ?? "",
+      /** Tanggal hari ini (YYYY-MM-DD) — kolomnya ditandai pada tabel. */
+      tanggalIni: sekarang?.tanggal ?? null,
+      hari: jumlah,
+      dosen,
+      staf,
       ringkas: {
-        dosen: jumlah("dosen"),
-        staf: jumlah("staf"),
-        hadirDosen,
-        hadirStaf,
-        berwajah: Number(berwajah?.n ?? 0),
+        dosen: dosen.length,
+        staf: staf.length,
+        berwajah: [...dosen, ...staf].filter((o) => o.punyaWajah).length,
+        hadirDosen: dosen.filter((o) => o.total > 0).length,
+        hadirStaf: staf.filter((o) => o.total > 0).length,
+        catatan: rows.length,
       },
     };
   };
@@ -638,9 +677,9 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
     try {
       const sesi = sekolahWajib(req, res);
       if (!sesi) return;
-      const hari = await satu("select (now() at time zone 'Asia/Jakarta')::date::text as tanggal");
-      const tanggal = tanggalDiminta(req.query?.tanggal, hari?.tanggal ?? "1970-01-01");
-      res.json(await rekapAbsensi(sesi.unit_id, tanggal));
+      const diminta = String(req.query?.bulan ?? "").trim();
+      const bulan = BULAN_SAH.test(diminta) ? diminta : await bulanBerjalan();
+      res.json(await rekapAbsensiBulan(sesi.unit_id, bulan));
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
