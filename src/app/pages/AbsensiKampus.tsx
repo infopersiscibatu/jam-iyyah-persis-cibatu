@@ -150,8 +150,12 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
               data-testid="absensi-video"
               playsInline
               muted
-              /* Kamera tidak dicerminkan: tampil apa adanya agar tidak membingungkan. */
-              className="aspect-[4/3] w-full object-cover"
+              /*
+               * Gambar kamera dicerminkan seperti cermin: menoleh ke kanan terlihat
+               * menoleh ke kanan juga di layar. Pencerminan hanya pada tampilan —
+               * sidik wajah tetap dihitung dari gambar asli kamera.
+               */
+              className="aspect-[4/3] w-full -scale-x-100 object-cover"
             />
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               <div className="h-[64%] w-[56%] rounded-[46%/56%] border-2 border-dashed border-white/70" />
