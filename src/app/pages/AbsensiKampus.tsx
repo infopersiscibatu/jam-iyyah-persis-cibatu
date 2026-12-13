@@ -113,7 +113,7 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
   /* Pemindaian berkala: cukup berdiri di depan kamera, tidak perlu menekan tombol. */
   useEffect(() => {
     if (!memindai || statusKamera !== "siap") return;
-    const waktu = window.setInterval(() => void periksa(), 2400);
+    const waktu = window.setInterval(() => void periksa(), 1600);
     return () => window.clearInterval(waktu);
   }, [memindai, statusKamera, periksa]);
 
@@ -150,7 +150,8 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
               data-testid="absensi-video"
               playsInline
               muted
-              className="aspect-[4/3] w-full object-cover"
+              /* -scale-x-100 = tampilan cermin. Deteksi tetap memakai piksel asli video. */
+              className="aspect-[4/3] w-full -scale-x-100 object-cover"
             />
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               <div className="h-[64%] w-[56%] rounded-[46%/56%] border-2 border-dashed border-white/70" />
@@ -177,16 +178,17 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
           </div>
 
           <div className="mt-2.5 flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="absensi-periksa"
-              disabled={statusKamera !== "siap"}
-              onClick={() => void periksa()}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-persis-900 py-2.5 text-[11.5px] font-semibold text-white disabled:opacity-50"
+            <span
+              data-testid="absensi-status-pindai"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-persis-50 py-2.5 text-[11px] font-semibold text-persis-900"
             >
-              <Icon name="check" className="h-[15px] w-[15px]" />
-              Absen sekarang
-            </button>
+              <Icon name={statusKamera === "siap" ? "eye" : "info"} className="h-[15px] w-[15px]" />
+              {statusKamera === "siap"
+                ? memindai
+                  ? "Pindai wajah berjalan — tidak perlu menekan apa pun"
+                  : "Pemindaian dijeda"
+                : "Kamera belum siap"}
+            </span>
             <button
               type="button"
               data-testid="absensi-jeda"
@@ -198,8 +200,8 @@ export default function HalamanAbsensiKampus({ onBeranda }: { onBeranda?: () => 
             </button>
           </div>
           <p className="mt-2 text-justify text-[10px] leading-relaxed text-ink-600">
-            Arahkan wajah ke kamera. Kehadiran tercatat otomatis sekali sehari; bila wajah tidak dikenali, petugas
-            dapat memperbarui wajah pada menu Dosen/Staf di Admin Kampus.
+            Cukup hadapkan wajah ke kamera — kehadiran langsung tercatat begitu wajah dikenali, sekali sehari per
+            orang. Bila wajah tidak dikenali, petugas dapat memperbarui wajah pada menu Dosen/Staf di Admin Kampus.
           </p>
         </section>
 
