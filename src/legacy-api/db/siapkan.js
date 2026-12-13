@@ -22,19 +22,32 @@ async function bacaTanda(tanya, kunci) {
 /**
  * Penyesuaian skema yang aman dijalankan berulang.
  *
- * Kolom `semester` menyimpan semester tempat mata kuliah ditawarkan (1–8) pada
- * jenjang perguruan tinggi. Ditambahkan di sini supaya menu Mata Kuliah bisa dipakai
- * tanpa menjalankan migrasi manual lebih dahulu.
+ * Dua kolom pada `mata_pelajaran` dipakai untuk menghubungkan mata kuliah dengan
+ * mahasiswanya:
+ *  - `semester`   : semester tempat mata kuliah ditawarkan (1–8) pada jenjang kampus;
+ *  - `jurusan_id` : program studi pemilik mata kuliah (kosong untuk MKU / jenjang
+ *                   tanpa program studi).
+ *
+ * Semester dan program studi seorang mahasiswa dibaca dari kelas dan programnya pada
+ * menu Kelas, lalu menu Nilai hanya memuat mata kuliah yang cocok dengan keduanya.
+ * Kolom ditambahkan di sini supaya fitur itu bisa dipakai tanpa menjalankan migrasi
+ * manual lebih dahulu.
  */
 async function siapkanSkema(tanya) {
   /* Gagal menambah kolom tidak boleh menghentikan layanan; cukup dicatat. */
   try {
     await tanya("alter table public.mata_pelajaran add column if not exists semester smallint");
     await tanya(
+      "alter table public.mata_pelajaran add column if not exists jurusan_id text references public.jurusan(id) on delete set null",
+    );
+    await tanya(
       "create index if not exists mata_pelajaran_semester_idx on public.mata_pelajaran (jenjang_id, semester)",
     );
+    await tanya(
+      "create index if not exists mata_pelajaran_jurusan_idx on public.mata_pelajaran (jenjang_id, jurusan_id)",
+    );
   } catch (e) {
-    console.error("Kolom semester mata_pelajaran belum siap:", e.message);
+    console.error("Kolom semester/jurusan mata_pelajaran belum siap:", e.message);
   }
 }
 
