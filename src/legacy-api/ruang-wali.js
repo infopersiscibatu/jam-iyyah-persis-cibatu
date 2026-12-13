@@ -45,6 +45,7 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
       `select w.token, w.santri_id, w.kedaluwarsa,
               s.nama, s.nis, s.nisn, s.kelas, s.status, s.wali_nama, s.wali_telepon, s.unit_id,
               s.program, s.asal_sekolah, s.alamat, s.tempat_lahir, s.tanggal_lahir, s.email, s.tahun_masuk,
+              s.jenjang_id,
               (select m.url from media m where m.id = s.foto_media_id) as foto_url,
               u.nama as unit_nama, coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
               coalesce(j.singkatan, j.nama, '') as jenjang,
@@ -110,6 +111,7 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
       const siswa = await satu(
         `select s.id, s.nama, s.nis, s.nisn, s.kelas, s.status, s.wali_nama, s.wali_telepon, s.unit_id,
                 s.program, s.asal_sekolah, s.alamat, s.tempat_lahir, s.tanggal_lahir, s.email, s.tahun_masuk,
+                s.jenjang_id,
                 (select m.url from media m where m.id = s.foto_media_id) as foto_url,
                 u.nama as unit_nama, coalesce(jsonb_array_length(u.jurusan), 0) as ada_jurusan,
                 coalesce(j.singkatan, j.nama, '') as jenjang,
@@ -406,11 +408,12 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
 
       /* Nilai dan catatan tahfidz hanya tampil setelah diterbitkan petugas Admin Sekolah. */
       const daftarNilai = await daftar(
-        `select n.id, n.nilai, n.predikat, n.semester, n.terbit_pada, m.nama as mapel
+        `select n.id, n.mapel_id, n.nilai, n.predikat, n.semester, n.terbit_pada,
+                m.nama as mapel, m.semester as mapel_semester
            from nilai n
            join mata_pelajaran m on m.id = n.mapel_id
           where n.santri_id = $1 and n.terbit
-          order by m.nama`,
+          order by m.semester nulls last, m.nama`,
         [w.santri_id],
       );
       const daftarSetoran = await daftar(
@@ -421,6 +424,36 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           limit 60`,
         [w.santri_id],
       );
+      /*
+       * Lingkup mata kuliah untuk halaman nilai di portal: semester mahasiswa dibaca dari
+       * kelasnya (menu Kelas) dan program studinya dari data mahasiswa — sama seperti
+       * penyaringan mata kuliah di Admin Kampus. Dipakai kartu semester 1–8 di portal,
+       * sehingga wali bisa membuka nilai semester yang sudah dilalui.
+       */
+      const kampus = w.jenjang_slug === "pt" || /tinggi|kampus/i.test(String(w.jenjang_nama ?? ""));
+      let prodi = null;
+      let mapelKuliah = [];
+      if (kampus && w.jenjang_id) {
+        prodi = await satu(
+          `select id, nama from jurusan
+            where jenjang_id = $1
+              and (lower(slug) = lower($2) or lower(singkatan) = lower($2) or lower(nama) = lower($2))
+            limit 1`,
+          [w.jenjang_id, String(w.program ?? "").trim()],
+        );
+        mapelKuliah = await daftar(
+          `select m.id, m.nama, m.semester
+             from mata_pelajaran m
+            where m.aktif and m.jenjang_id = $1
+              and ($2::text is null or m.jurusan_id is null or m.jurusan_id = $2)
+            order by m.semester nulls last, m.nama`,
+          [w.jenjang_id, prodi?.id ?? null],
+        );
+      }
+      /* Angka semester dari nama kelas, mis. "1", "Semester 3", "PAI 2A". */
+      const cocokKelas = String(w.kelas ?? "").match(/[1-8]/);
+      const semesterKelas = cocokKelas ? Number(cocokKelas[0]) : null;
+
       const jumlahPerangkat = await satu(
         "select count(*)::int as jumlah from push_langganan where santri_id = $1",
         [w.santri_id],
@@ -497,12 +530,26 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
         /* Nilai rapor dan catatan tahfidz yang sudah diterbitkan. */
         nilai: daftarNilai.map((n) => ({
           id: n.id,
+          mapelId: n.mapel_id ?? "",
           mapel: n.mapel ?? "",
+          /* Semester mata kuliah menurut menu Mata Kuliah (0 bila belum diisi). */
+          mapelSemester: Number(n.mapel_semester) || 0,
           nilai: Number(n.nilai) || 0,
           predikat: n.predikat ?? "",
           semester: n.semester ?? "",
           terbitPada: n.terbit_pada ? new Date(n.terbit_pada).toISOString() : null,
         })),
+        /* Kurikulum program studi mahasiswa untuk kartu semester 1–8 (kosong di sekolah). */
+        mapel: mapelKuliah.map((m) => ({
+          id: m.id,
+          nama: m.nama ?? "",
+          semester: Number(m.semester) || 0,
+        })),
+        kuliah: {
+          kampus,
+          semester: kampus ? semesterKelas : null,
+          prodi: prodi?.nama ?? w.program_nama ?? "",
+        },
         rataNilai: daftarNilai.length > 0 ? Math.round((terbitNilai / daftarNilai.length) * 10) / 10 : 0,
         /* Tahfidz hanya berisi catatan setoran; capaian/target tidak dipakai lagi. */
         tahfidz: {
