@@ -28,6 +28,7 @@ import __m24 from "./ruang-perangkat.js";
 import __m25 from "./ruang-kelas.js";
 import __m26 from "./ruang-aplikasi.js";
 import __m27 from "./ruang-unit-kampus.js";
+import __m28 from "./ruang-absensi-kampus.js";
 /**
  * Layanan PC PERSIS Cibatu: notifikasi push, database, dan penyimpanan berkas.
  *
@@ -66,6 +67,7 @@ const pasangRutePerangkat = __m24;
 const pasangRuteUnitKelas = __m25;
 const pasangRuteAplikasi = __m26;
 const pasangRuteKampus = __m27;
+const pasangRuteAbsensiKampus = __m28;
 
 const PORT = Number(process.env.PORT || 8080);
 const PUSH_TOKEN = process.env.PUSH_TOKEN || "";
@@ -355,6 +357,8 @@ pasangRuteUnitTataUsaha(app, { tanya, push, tagihanBulanan });
 pasangRuteUnitKelas(app, { tanya });
 /* Data kampus (program studi, dosen, staf) — butuh sesi unit, jadi dipasang setelah penjagaUnit. */
 pasangRuteKampus(app, { tanya });
+/* Absensi wajah kampus: rute publik untuk layar absensi #/absensi/kampus. */
+pasangRuteAbsensiKampus(app, { tanya });
 pasangRuteZis(app, { tanya });
 pasangRuteWali(app, { tanya, storage, push, tagihanBulanan });
 

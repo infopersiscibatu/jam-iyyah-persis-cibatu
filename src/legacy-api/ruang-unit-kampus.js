@@ -221,7 +221,7 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
 
   const daftarDosen = async (unitId) => {
     const { rows } = await tanya(
-      `select d.id, d.nama, d.urutan,
+      `select d.id, d.nama, d.urutan, (d.wajah is not null) as punya_wajah, d.wajah_dibuat,
               coalesce(
                 (select json_agg(json_build_object('id', m.id, 'nama', m.nama) order by m.nama)
                    from unit_dosen_mapel dm
@@ -238,6 +238,9 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
       id: r.id,
       nama: r.nama ?? "",
       mapel: Array.isArray(r.mapel) ? r.mapel : [],
+      /** Sidik wajah tersimpan (menu Dosen → tombol Wajah). */
+      punyaWajah: Boolean(r.punya_wajah),
+      wajahDiperbarui: r.wajah_dibuat ? new Date(r.wajah_dibuat).toISOString() : null,
     }));
   };
 
@@ -383,10 +386,17 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
 
   const daftarStaf = async (unitId) => {
     const { rows } = await tanya(
-      "select id, nama, jabatan from unit_staf where unit_id = $1 order by urutan, nama",
+      `select id, nama, jabatan, (wajah is not null) as punya_wajah, wajah_dibuat
+         from unit_staf where unit_id = $1 order by urutan, nama`,
       [unitId],
     );
-    return rows.map((r) => ({ id: r.id, nama: r.nama ?? "", jabatan: r.jabatan ?? "" }));
+    return rows.map((r) => ({
+      id: r.id,
+      nama: r.nama ?? "",
+      jabatan: r.jabatan ?? "",
+      punyaWajah: Boolean(r.punya_wajah),
+      wajahDiperbarui: r.wajah_dibuat ? new Date(r.wajah_dibuat).toISOString() : null,
+    }));
   };
 
   app.get("/api/unit/kampus/staf", async (req, res) => {
@@ -465,6 +475,93 @@ const __ekspor = function pasangRuteKampus(app, { tanya }) {
       ]);
 
       res.json({ ok: true, staf: await daftarStaf(sesi.unit_id), pesan: `Data staf ${nama} diperbarui.` });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
+  /* ---------------------------------- wajah ---------------------------------- */
+  /* Sidik wajah (128 angka) dari peramban disimpan pada baris dosen/staf, lalu
+     dipakai halaman #/absensi/kampus untuk mengenali wajah saat absen. */
+
+  const PANJANG_SIDIK = 128;
+
+  const bacaSidik = (nilai) => {
+    if (!Array.isArray(nilai) || nilai.length !== PANJANG_SIDIK) return null;
+    const angka = nilai.map((x) => Number(x));
+    return angka.every((x) => Number.isFinite(x)) ? angka : null;
+  };
+
+  const tabelWajah = (jenis) => (jenis === "dosen" ? "unit_dosen" : jenis === "staf" ? "unit_staf" : null);
+
+  /** Daftar terbaru dosen + staf beserta status wajahnya. */
+  const muatanWajah = async (unitId) => {
+    const jenjangId = await jenjangUnit(unitId);
+    return {
+      dosen: await daftarDosen(unitId),
+      staf: await daftarStaf(unitId),
+      mapel: jenjangId ? await daftarMapel(jenjangId) : [],
+    };
+  };
+
+  app.post("/api/unit/kampus/wajah", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+
+      const jenis = String(req.body?.jenis ?? "").trim();
+      const tabel = tabelWajah(jenis);
+      if (!tabel) return res.status(400).json({ pesan: "Jenis pemilik wajah harus dosen atau staf." });
+
+      const sidik = bacaSidik(req.body?.sidik);
+      if (!sidik) {
+        return res.status(400).json({ pesan: "Wajah belum terbaca. Ulangi pengambilan wajah dengan pencahayaan cukup." });
+      }
+
+      const orang = await satu(`select id, nama from ${tabel} where id = $1 and unit_id = $2`, [
+        String(req.body?.id ?? ""),
+        sesi.unit_id,
+      ]);
+      if (!orang) return res.status(404).json({ pesan: "Data tidak ditemukan di kampus ini." });
+
+      await tanya(`update ${tabel} set wajah = $2::text::jsonb, wajah_dibuat = now(), diperbarui = now() where id = $1`, [
+        orang.id,
+        JSON.stringify(sidik),
+      ]);
+
+      res.json({
+        ok: true,
+        ...(await muatanWajah(sesi.unit_id)),
+        pesan: `Wajah ${orang.nama} tersimpan. Sekarang bisa dipakai untuk absensi.`,
+      });
+    } catch (e) {
+      res.status(500).json({ pesan: e.message });
+    }
+  });
+
+  app.delete("/api/unit/kampus/wajah/:jenis/:id", async (req, res) => {
+    try {
+      const sesi = sekolahWajib(req, res);
+      if (!sesi) return;
+
+      const tabel = tabelWajah(String(req.params.jenis ?? "").trim());
+      if (!tabel) return res.status(400).json({ pesan: "Jenis pemilik wajah harus dosen atau staf." });
+
+      const orang = await satu(`select id, nama from ${tabel} where id = $1 and unit_id = $2`, [
+        String(req.params.id ?? ""),
+        sesi.unit_id,
+      ]);
+      if (!orang) return res.status(404).json({ pesan: "Data tidak ditemukan di kampus ini." });
+
+      await tanya(`update ${tabel} set wajah = null, wajah_dibuat = null, diperbarui = now() where id = $1`, [
+        orang.id,
+      ]);
+
+      res.json({
+        ok: true,
+        ...(await muatanWajah(sesi.unit_id)),
+        pesan: `Wajah ${orang.nama} dihapus.`,
+      });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
     }
