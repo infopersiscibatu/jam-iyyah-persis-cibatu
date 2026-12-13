@@ -145,6 +145,8 @@ export default function KartuNilai({ data }: { data: DataWali }) {
         {
           siswa: {
             nama: data.santri.nama,
+            /* Semester ananda menurut kelasnya di menu Kelas. */
+            semester: kuliah?.semester ?? undefined,
             kelas: data.santri.kelas,
             prodi: kuliah?.prodi || data.santri.programNama,
             jenjang: data.santri.jenjang,
