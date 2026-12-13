@@ -23,9 +23,19 @@ export type DosenUnit = {
   nama: string;
   /** Mata kuliah yang diampu, diambil dari menu Mata Kuliah jenjang kampus ini. */
   mapel: MapelPilihan[];
+  /** Sudah menyimpan sidik wajah untuk absensi (#/absensi/kampus). */
+  punyaWajah?: boolean;
+  wajahDiperbarui?: string | null;
 };
 
-export type StafUnit = { id: string; nama: string; jabatan: string };
+export type StafUnit = {
+  id: string;
+  nama: string;
+  jabatan: string;
+  /** Sudah menyimpan sidik wajah untuk absensi (#/absensi/kampus). */
+  punyaWajah?: boolean;
+  wajahDiperbarui?: string | null;
+};
 
 type JawabanJurusan = { ok: boolean; jurusan: JurusanUnit[]; pesan?: string };
 type JawabanDosen = { ok: boolean; dosen: DosenUnit[]; mapel: MapelPilihan[]; pesan?: string };
