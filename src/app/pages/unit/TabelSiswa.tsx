@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../../components/Icons";
 import { KepalaKartu } from "../../components/admin/KepalaKartu";
-import { daftarSiswa, type RingkasanSiswa, type SekolahSiswa, type SiswaUnit } from "../../lib/unitSekolah";
+import {
+  daftarSiswa,
+  type RingkasanSiswa,
+  type SekolahSiswa,
+  type SiswaUnit,
+} from "../../lib/unitSekolah";
 import FormSiswa from "./FormSiswa";
 import { useIstilah } from "../../lib/istilah";
+import { tautanPortalWali } from "../../lib/waliPortal";
 import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
@@ -28,7 +34,12 @@ const tautanWa = (nomor: string) => {
 export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
   const istilah = useIstilah();
   const [siswa, setSiswa] = useState<SiswaUnit[]>([]);
-  const [sekolah, setSekolah] = useState<SekolahSiswa>({ nama: "", jenjang: "", jurusan: [], program: [] });
+  const [sekolah, setSekolah] = useState<SekolahSiswa>({
+    nama: "",
+    jenjang: "",
+    jurusan: [],
+    program: [],
+  });
   const [ringkasan, setRingkasan] = useState<RingkasanSiswa | null>(null);
   const [status, setStatus] = useState("aktif");
   const [cari, setCari] = useState("");
@@ -36,7 +47,9 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
   const [penuh, setPenuh] = useState(false);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
-  const [terbuka, setTerbuka] = useState<{ mode: "tambah" } | { mode: "ubah"; siswa: SiswaUnit } | null>(null);
+  const [terbuka, setTerbuka] = useState<
+    { mode: "tambah" } | { mode: "ubah"; siswa: SiswaUnit } | null
+  >(null);
 
   const muat = useCallback(
     async (lewat = 0) => {
@@ -49,7 +62,9 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
         setPenuh(jawab.penuh);
         setGalat(null);
       } catch (e) {
-        setGalat(e instanceof Error ? e.message : `Daftar ${istilah.sebutanKecil} belum bisa dimuat.`);
+        setGalat(
+          e instanceof Error ? e.message : `Daftar ${istilah.sebutanKecil} belum bisa dimuat.`,
+        );
       } finally {
         setMemuat(false);
       }
@@ -67,7 +82,12 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
     return () => clearTimeout(jeda);
   }, [cari]);
 
-  const jumlahSaring = status === "semua" ? (ringkasan?.semua ?? 0) : status === "lulus" ? (ringkasan?.lulus ?? 0) : (ringkasan?.aktif ?? 0);
+  const jumlahSaring =
+    status === "semua"
+      ? (ringkasan?.semua ?? 0)
+      : status === "lulus"
+        ? (ringkasan?.lulus ?? 0)
+        : (ringkasan?.aktif ?? 0);
 
   return (
     <section data-testid="sekolah-siswa" className="mt-4">
@@ -108,11 +128,17 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
                 data-testid={`siswa-saring-${s.id}`}
                 onClick={() => setStatus(s.id)}
                 className={`rounded-full px-3 py-1.5 text-[10.5px] font-semibold transition ${
-                  status === s.id ? "bg-persis-900 text-white" : "border border-black/[0.1] text-persis-900"
+                  status === s.id
+                    ? "bg-persis-900 text-white"
+                    : "border border-black/[0.1] text-persis-900"
                 }`}
               >
                 {s.label}
-                {s.id === "aktif" && ringkasan ? ` (${ringkasan.aktif})` : s.id === "lulus" && ringkasan ? ` (${ringkasan.lulus})` : ""}
+                {s.id === "aktif" && ringkasan
+                  ? ` (${ringkasan.aktif})`
+                  : s.id === "lulus" && ringkasan
+                    ? ` (${ringkasan.lulus})`
+                    : ""}
               </button>
             ))}
           </div>
@@ -123,7 +149,10 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
         ) : galat ? (
           <p className="mt-3 text-justify text-[11px] leading-relaxed text-ink-600">{galat}</p>
         ) : siswa.length === 0 ? (
-          <p data-testid="siswa-kosong" className="mt-3 text-justify text-[11px] leading-relaxed text-ink-400">
+          <p
+            data-testid="siswa-kosong"
+            className="mt-3 text-justify text-[11px] leading-relaxed text-ink-400"
+          >
             {kataKunci
               ? `Tidak ada ${istilah.sebutanKecil} yang cocok dengan pencarian.`
               : status === "lulus"
@@ -136,8 +165,12 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="bg-cream-50 text-[9.5px] tracking-[0.08em] text-ink-400 uppercase">
-                    <th scope="col" className="px-3 py-2 text-left font-bold">Nama</th>
-                    <th scope="col" className="px-2 py-2 text-left font-bold">Orang tua</th>
+                    <th scope="col" className="px-3 py-2 text-left font-bold">
+                      Nama
+                    </th>
+                    <th scope="col" className="px-2 py-2 text-left font-bold">
+                      Orang tua
+                    </th>
                     <th scope="col" className="px-2 py-2 text-right font-bold">
                       <span className="sr-only">Buka data {istilah.sebutanKecil}</span>
                     </th>
@@ -154,10 +187,13 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
                         className="cursor-pointer border-t border-black/[0.05] align-top transition hover:bg-cream-50/70"
                       >
                         <td className="px-3 py-2.5">
-                          <span className="block text-[11.5px] leading-snug font-semibold text-ink-900">{s.nama}</span>
+                          <span className="block text-[11.5px] leading-snug font-semibold text-ink-900">
+                            {s.nama}
+                          </span>
                           <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[9.5px] text-ink-400">
                             <span>
-                              {s.jenjang || sekolah.jenjang || "—"} · {s.sekolah || sekolah.nama || "—"}
+                              {s.jenjang || sekolah.jenjang || "—"} ·{" "}
+                              {s.sekolah || sekolah.nama || "—"}
                             </span>
                             {s.programNama || s.program ? (
                               <span className="rounded-full bg-gold-100 px-2 py-0.5 font-bold text-gold-800">
@@ -165,10 +201,14 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
                               </span>
                             ) : null}
                             {s.dariSpmb ? (
-                              <span className="rounded-full bg-persis-100 px-2 py-0.5 font-bold text-persis-900">dari SPMB</span>
+                              <span className="rounded-full bg-persis-100 px-2 py-0.5 font-bold text-persis-900">
+                                dari SPMB
+                              </span>
                             ) : null}
                             {s.status !== "aktif" ? (
-                              <span className="rounded-full bg-persis-900 px-2 py-0.5 font-bold text-gold-300">Lulus</span>
+                              <span className="rounded-full bg-persis-900 px-2 py-0.5 font-bold text-gold-300">
+                                Lulus
+                              </span>
                             ) : null}
                           </span>
                         </td>
@@ -192,14 +232,18 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
                             <span className="text-[9.5px] text-ink-400">Belum ada nomor</span>
                           )}
                           {s.pinWali ? (
-                            <span data-testid={`siswa-pin-${s.id}`} className="mt-1 block text-[9.5px] text-ink-500">
+                            <span
+                              data-testid={`siswa-pin-${s.id}`}
+                              className="mt-1 block text-[9.5px] text-ink-500"
+                            >
                               PIN wali <b className="font-bold text-persis-900">{s.pinWali}</b>
                               {wa ? (
                                 <>
                                   {" · "}
                                   <a
                                     href={`${wa}?text=${encodeURIComponent(
-                                      `Assalamu'alaikum, berikut PIN ${istilah.portal.toLowerCase()} untuk ${s.nama}: ${s.pinWali}. Masuk di halaman ${istilah.waliKecil} pada situs PC Persis Cibatu.`,
+                                      /* Tautan portal ikut dikirim supaya wali tinggal menekannya. */
+                                      `Assalamu'alaikum, berikut PIN ${istilah.portal.toLowerCase()} untuk ${s.nama}: ${s.pinWali}.\n\nSilakan masuk ke ${istilah.portal.toLowerCase()} melalui tautan ini:\n${tautanPortalWali()}`,
                                     )}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -212,7 +256,9 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
                               ) : null}
                             </span>
                           ) : (
-                            <span className="mt-1 block text-[9.5px] text-ink-400">PIN wali belum dibuat</span>
+                            <span className="mt-1 block text-[9.5px] text-ink-400">
+                              PIN wali belum dibuat
+                            </span>
                           )}
                         </td>
                         <td className="px-2 py-2.5 text-right">
