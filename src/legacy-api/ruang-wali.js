@@ -62,7 +62,10 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
       [token],
     )
       .then(({ rows }) => {
-        if (rows.length === 0) return res.status(401).json({ pesan: "Sesi sudah berakhir. Silakan masuk lagi dengan PIN." });
+        if (rows.length === 0)
+          return res
+            .status(401)
+            .json({ pesan: "Sesi sudah berakhir. Silakan masuk lagi dengan PIN." });
         req.wali = rows[0];
         next();
       })
@@ -135,7 +138,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
         [pin],
       );
       if (!siswa) {
-        return res.status(401).json({ pesan: "PIN tidak dikenali. Mintalah PIN kepada petugas tata usaha sekolah." });
+        return res
+          .status(401)
+          .json({ pesan: "PIN tidak dikenali. Mintalah PIN kepada petugas tata usaha sekolah." });
       }
 
       const token = acakToken();
@@ -159,7 +164,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
 
   app.post("/api/wali/keluar", penjagaWali, async (req, res) => {
     try {
-      await tanya("delete from sesi_wali where token = $1", [String(req.get("x-sesi-wali") ?? "").trim()]);
+      await tanya("delete from sesi_wali where token = $1", [
+        String(req.get("x-sesi-wali") ?? "").trim(),
+      ]);
       res.json({ ok: true });
     } catch (e) {
       res.status(500).json({ pesan: e.message });
@@ -185,7 +192,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
     try {
       const w = req.wali;
       const data = String(req.body?.data ?? "");
-      const tipe = String(req.body?.tipe ?? "").trim().toLowerCase();
+      const tipe = String(req.body?.tipe ?? "")
+        .trim()
+        .toLowerCase();
       const nama = String(req.body?.nama ?? "foto");
 
       if (!data) return res.status(400).json({ pesan: "Foto belum dipilih." });
@@ -193,7 +202,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
         return res.status(400).json({ pesan: "Foto harus berformat JPG, PNG, WEBP, atau GIF." });
       }
       if (Math.ceil(data.length * 0.75) > BATAS_FOTO) {
-        return res.status(413).json({ pesan: "Ukuran foto lebih dari 10 MB. Perkecil dulu fotonya." });
+        return res
+          .status(413)
+          .json({ pesan: "Ukuran foto lebih dari 10 MB. Perkecil dulu fotonya." });
       }
 
       const berkas = await storage.unggah({
@@ -209,7 +220,16 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
       await tanya(
         `insert into media (id, kunci, url, nama_asli, tipe, ukuran, folder, keterangan)
          values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [id, berkas.kunci, berkas.url, berkas.nama, berkas.tipe, berkas.ukuran, `foto-wali/${w.santri_id}`, `Foto profil ${w.nama}`],
+        [
+          id,
+          berkas.kunci,
+          berkas.url,
+          berkas.nama,
+          berkas.tipe,
+          berkas.ukuran,
+          `foto-wali/${w.santri_id}`,
+          `Foto profil ${w.nama}`,
+        ],
       );
 
       /* Foto lama dibuang supaya berkas di penyimpanan tidak menumpuk. */
@@ -217,7 +237,10 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
         `select m.id, m.kunci from media m join santri s on s.foto_media_id = m.id where s.id = $1`,
         [w.santri_id],
       );
-      await tanya("update santri set foto_media_id = $1, diperbarui = now() where id = $2", [id, w.santri_id]);
+      await tanya("update santri set foto_media_id = $1, diperbarui = now() where id = $2", [
+        id,
+        w.santri_id,
+      ]);
       if (lama) {
         await tanya("delete from media where id = $1", [lama.id]);
         await storage.hapus(lama.kunci).catch(() => {});
@@ -237,7 +260,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
         `select m.id, m.kunci from media m join santri s on s.foto_media_id = m.id where s.id = $1`,
         [w.santri_id],
       );
-      await tanya("update santri set foto_media_id = null, diperbarui = now() where id = $1", [w.santri_id]);
+      await tanya("update santri set foto_media_id = null, diperbarui = now() where id = $1", [
+        w.santri_id,
+      ]);
       if (lama) {
         await tanya("delete from media where id = $1", [lama.id]);
         await storage.hapus(lama.kunci).catch(() => {});
@@ -344,7 +369,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
         pesanWali.ujiWali({ santri: { ...w, id: w.santri_id, unit_nama: w.unit_nama } }),
       );
       if ((hasil.perangkat ?? 0) === 0) {
-        return res.status(400).json({ pesan: "Belum ada HP yang terdaftar untuk wali ini. Aktifkan notifikasi lebih dulu." });
+        return res.status(400).json({
+          pesan: "Belum ada HP yang terdaftar untuk wali ini. Aktifkan notifikasi lebih dulu.",
+        });
       }
       res.json({
         ok: true,
@@ -515,7 +542,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           buktiUrl: p.bukti_url ?? "",
           tagihanId: p.tagihan_id ?? "",
           dibayarPada: keTanggalIso(p.dibayar_pada),
-          diverifikasiPada: p.diverifikasi_pada ? new Date(p.diverifikasi_pada).toISOString() : null,
+          diverifikasiPada: p.diverifikasi_pada
+            ? new Date(p.diverifikasi_pada).toISOString()
+            : null,
         })),
         menunggu: menunggu.map((p) => ({
           id: String(p.id),
@@ -536,7 +565,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           buktiUrl: p.bukti_url ?? "",
           tagihanId: p.tagihan_id ?? "",
           dibayarPada: keTanggalIso(p.dibayar_pada),
-          diverifikasiPada: p.diverifikasi_pada ? new Date(p.diverifikasi_pada).toISOString() : null,
+          diverifikasiPada: p.diverifikasi_pada
+            ? new Date(p.diverifikasi_pada).toISOString()
+            : null,
         })),
         metode: metode.map((m) => ({
           id: m.id,
@@ -561,18 +592,24 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           semester: n.semester ?? "",
           terbitPada: n.terbit_pada ? new Date(n.terbit_pada).toISOString() : null,
         })),
-        /* Kurikulum program studi mahasiswa untuk kartu semester 1–8 (kosong di sekolah). */
+        /*
+         * Kurikulum program studi mahasiswa untuk kartu semester 1–8 (kosong di sekolah).
+         * Bobot SKS ikut dikirim: kolom SKS pada kartu hasil studi dan perhitungan IPK
+         * membacanya dari sini.
+         */
         mapel: mapelKuliah.map((m) => ({
           id: m.id,
           nama: m.nama ?? "",
           semester: Number(m.semester) || 0,
+          sks: Number(m.sks) || 0,
         })),
         kuliah: {
           kampus,
           semester: kampus ? semesterKelas : null,
           prodi: prodi?.nama ?? w.program_nama ?? "",
         },
-        rataNilai: daftarNilai.length > 0 ? Math.round((terbitNilai / daftarNilai.length) * 10) / 10 : 0,
+        rataNilai:
+          daftarNilai.length > 0 ? Math.round((terbitNilai / daftarNilai.length) * 10) / 10 : 0,
         /* Tahfidz hanya berisi catatan setoran; capaian/target tidak dipakai lagi. */
         tahfidz: {
           setoran: daftarSetoran.map((t) => ({
@@ -595,7 +632,10 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
           })),
         },
         /* Berapa HP wali ini yang sudah menerima notifikasi. */
-        notifikasi: { perangkat: jumlahPerangkat?.jumlah ?? 0, tagihanOtomatisBaru: otomatis.dibuat },
+        notifikasi: {
+          perangkat: jumlahPerangkat?.jumlah ?? 0,
+          tagihanOtomatisBaru: otomatis.dibuat,
+        },
       });
 
       /* Sisa antrean notifikasi wali lain dikerjakan setelah balasan ini terkirim. */
@@ -610,11 +650,20 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
   app.post("/api/wali/bayar", penjagaWali, async (req, res) => {
     try {
       const w = req.wali;
-      const ids = Array.isArray(req.body?.tagihanIds) ? req.body.tagihanIds.map((x) => String(x)).slice(0, 40) : [];
-      if (ids.length === 0) return res.status(400).json({ pesan: "Pilih dulu tagihan yang mau dibayar." });
+      const ids = Array.isArray(req.body?.tagihanIds)
+        ? req.body.tagihanIds.map((x) => String(x)).slice(0, 40)
+        : [];
+      if (ids.length === 0)
+        return res.status(400).json({ pesan: "Pilih dulu tagihan yang mau dibayar." });
 
-      const metode = String(req.body?.metode ?? "").trim().slice(0, 60) || "Transfer Bank";
-      const catatan = String(req.body?.catatan ?? "").trim().slice(0, 200) || null;
+      const metode =
+        String(req.body?.metode ?? "")
+          .trim()
+          .slice(0, 60) || "Transfer Bank";
+      const catatan =
+        String(req.body?.catatan ?? "")
+          .trim()
+          .slice(0, 200) || null;
 
       const tagihan = await daftar(
         `select id, label, jenis, jumlah, status from tagihan
@@ -622,7 +671,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
         [w.santri_id, ids],
       );
       if (tagihan.length === 0) {
-        return res.status(400).json({ pesan: "Tagihan yang dipilih sudah tidak menunggu pembayaran." });
+        return res
+          .status(400)
+          .json({ pesan: "Tagihan yang dipilih sudah tidak menunggu pembayaran." });
       }
 
       /* Bukti transfer (opsional) disimpan ke penyimpanan berkas. */
@@ -659,7 +710,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
            values ($1,$2,$3,$4,$5,'menunggu',$6,$7,current_date)`,
           [w.santri_id, t.id, t.label ?? t.jenis, t.jumlah, metode, catatan, buktiId],
         );
-        await tanya("update tagihan set status = 'menunggu', diperbarui = now() where id = $1", [t.id]);
+        await tanya("update tagihan set status = 'menunggu', diperbarui = now() where id = $1", [
+          t.id,
+        ]);
       }
 
       const nominal = tagihan.reduce((n, t) => n + (Number(t.jumlah) || 0), 0);
