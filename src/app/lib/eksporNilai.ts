@@ -499,7 +499,6 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
 
 /** Satu mahasiswa pada daftar nilai sebuah mata kuliah. */
 export type BarisDaftarNilai = {
-  nis?: string;
   nama: string;
   /** Angka nilai 0–100; null berarti belum dinilai. */
   nilai: number | null;
@@ -623,10 +622,10 @@ export async function buatDaftarNilaiPdf(opsi: OpsiDaftarNilai): Promise<Blob> {
     startY: y,
     margin: { left: tepi, right: tepi, bottom: 46 },
     theme: "grid",
-    head: [["No", "NIM", "Nama mahasiswa", "Nilai", "Predikat"]],
+    /* Judul kolom kapital di awal dan rata tengah, mis. "Nama Mahasiswa". */
+    head: [["No", "Nama Mahasiswa", "Nilai", "Predikat"]],
     body: opsi.santri.map((baris, urutan) => [
       String(urutan + 1),
-      baris.nis?.trim() || "–",
       baris.nama,
       baris.nilai === null ? "–" : angkaNilai(baris.nilai),
       baris.nilai === null ? "–" : baris.predikat || "–",
@@ -644,14 +643,15 @@ export async function buatDaftarNilaiPdf(opsi: OpsiDaftarNilai): Promise<Blob> {
       textColor: WARNA.putih,
       fontStyle: "bold",
       fontSize: 7.5,
+      halign: "center",
+      valign: "middle",
     },
     alternateRowStyles: { fillColor: WARNA.krem },
     columnStyles: {
-      0: { cellWidth: 26, halign: "center", textColor: WARNA.abuAbu },
-      1: { cellWidth: 72, halign: "center" },
-      2: { cellWidth: "auto" },
-      3: { cellWidth: 54, halign: "center", fontStyle: "bold" },
-      4: { cellWidth: 62, halign: "center" },
+      0: { cellWidth: 30, halign: "center", textColor: WARNA.abuAbu },
+      1: { cellWidth: "auto" },
+      2: { cellWidth: 58, halign: "center", fontStyle: "bold" },
+      3: { cellWidth: 66, halign: "center" },
     },
     didDrawPage: () => {
       if (dok.getCurrentPageInfo().pageNumber > 1) {
