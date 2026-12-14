@@ -14,6 +14,7 @@ import {
 } from "../../lib/unitSpmb";
 import { hapusSiswa } from "../../lib/unitSekolah";
 import { useIstilah } from "../../lib/istilah";
+import { tautanWhatsapp } from "../../lib/tautanWhatsapp";
 import { KerangkaKartu } from "../../components/Kerangka";
 
 /**
@@ -36,7 +37,9 @@ function Baris({ label, nilai }: { label: string; nilai: string }) {
       <span className="w-[104px] shrink-0 text-[10.5px] font-semibold tracking-[0.04em] text-ink-400 uppercase">
         {label}
       </span>
-      <span className="min-w-0 flex-1 text-[11.5px] leading-relaxed break-words text-ink-900">{nilai}</span>
+      <span className="min-w-0 flex-1 text-[11.5px] leading-relaxed break-words text-ink-900">
+        {nilai}
+      </span>
     </div>
   );
 }
@@ -69,7 +72,8 @@ export default function PopupPendaftar({
         setGalat(null);
       })
       .catch((e) => {
-        if (!batal) setGalat(e instanceof Error ? e.message : "Rincian pendaftar belum bisa dimuat.");
+        if (!batal)
+          setGalat(e instanceof Error ? e.message : "Rincian pendaftar belum bisa dimuat.");
       })
       .finally(() => {
         if (!batal) setMemuat(false);
@@ -105,7 +109,11 @@ export default function PopupPendaftar({
     setSibuk(status);
     setHasil(null);
     try {
-      const jawab = await ubahStatusPendaftar(data.id, status, catatan.trim() ? catatan.trim() : undefined);
+      const jawab = await ubahStatusPendaftar(
+        data.id,
+        status,
+        catatan.trim() ? catatan.trim() : undefined,
+      );
       setData({ ...data, status });
       const ikut = [
         jawab.santri?.tagihan ? `${jawab.santri.tagihan} tagihan` : "",
@@ -190,12 +198,16 @@ export default function PopupPendaftar({
       onBerubah?.();
       onTutup();
     } catch (e) {
-      setHasil({ tipe: "galat", teks: e instanceof Error ? e.message : "Data pendaftar gagal dihapus." });
+      setHasil({
+        tipe: "galat",
+        teks: e instanceof Error ? e.message : "Data pendaftar gagal dihapus.",
+      });
       setSibuk(null);
     }
   };
 
-  const wa = data?.telepon ? `https://wa.me/${data.telepon.replace(/[^0-9]/g, "").replace(/^0/, "62")}` : "";
+  /* Tautan WhatsApp memakai aplikasi WhatsApp biasa (bukan WhatsApp Business). */
+  const wa = data?.telepon ? tautanWhatsapp(data.telepon) : "";
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" data-testid="popup-pendaftar">
@@ -217,7 +229,9 @@ export default function PopupPendaftar({
         {memuat ? (
           <KerangkaKartu baris={5} className="mt-3" />
         ) : galat || !data ? (
-          <p className="py-8 text-center text-[11.5px] text-ink-600">{galat ?? "Pendaftar tidak ditemukan."}</p>
+          <p className="py-8 text-center text-[11.5px] text-ink-600">
+            {galat ?? "Pendaftar tidak ditemukan."}
+          </p>
         ) : (
           <>
             <div className="flex items-start justify-between gap-3">
@@ -225,11 +239,16 @@ export default function PopupPendaftar({
                 <p className="text-[9.5px] font-semibold tracking-[0.14em] text-gold-600 uppercase">
                   {data.nomor || "Tanpa nomor"}
                 </p>
-                <h2 data-testid="popup-nama" className="font-header mt-0.5 text-[15px] leading-tight font-extrabold text-persis-900">
+                <h2
+                  data-testid="popup-nama"
+                  className="font-header mt-0.5 text-[15px] leading-tight font-extrabold text-persis-900"
+                >
                   {data.nama}
                 </h2>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-[10.5px] text-ink-400">
-                  <span className={`rounded-full px-2.5 py-1 text-[9.5px] font-bold ${WARNA_STATUS[data.status]}`}>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[9.5px] font-bold ${WARNA_STATUS[data.status]}`}
+                  >
                     {LABEL_STATUS[data.status]}
                   </span>
                   {data.gelombang ? <span>{data.gelombang}</span> : null}
@@ -254,15 +273,18 @@ export default function PopupPendaftar({
                 nilai={data.tanggalLahir ? tanggalLengkap(`${data.tanggalLahir}T00:00:00`) : ""}
               />
               {data.programNama || data.program ? (
-              <Baris label={istilah.jurusan} nilai={data.programNama || data.program} />
-            ) : null}
-            <Baris label={`Asal ${istilah.statUnit}`} nilai={data.asalSekolah} />
+                <Baris label={istilah.jurusan} nilai={data.programNama || data.program} />
+              ) : null}
+              <Baris label={`Asal ${istilah.statUnit}`} nilai={data.asalSekolah} />
               <Baris label="Nama wali" nilai={data.namaWali} />
               <Baris label="Telepon" nilai={data.telepon} />
               <Baris label="Email" nilai={data.email} />
               <Baris label="Alamat" nilai={data.alamat} />
               <Baris label="Masuk" nilai={data.dibuat ? tanggalJam(data.dibuat) : ""} />
-              <Baris label="Diperbarui" nilai={data.diperbarui ? tanggalJam(data.diperbarui) : ""} />
+              <Baris
+                label="Diperbarui"
+                nilai={data.diperbarui ? tanggalJam(data.diperbarui) : ""}
+              />
             </div>
 
             {data.berkas.length > 0 ? (
@@ -284,7 +306,9 @@ export default function PopupPendaftar({
                           {b.nama || `Berkas ${i + 1}`}
                         </a>
                       ) : (
-                        <span className="text-[11.5px] text-ink-400">{b.nama || `Berkas ${i + 1}`}</span>
+                        <span className="text-[11.5px] text-ink-400">
+                          {b.nama || `Berkas ${i + 1}`}
+                        </span>
                       )}
                     </li>
                   ))}
@@ -322,13 +346,19 @@ export default function PopupPendaftar({
               />
             </div>
 
-            {hasil ? <div className="mt-3"><Pesan tipe={hasil.tipe} teks={hasil.teks} /></div> : null}
+            {hasil ? (
+              <div className="mt-3">
+                <Pesan tipe={hasil.tipe} teks={hasil.teks} />
+              </div>
+            ) : null}
 
             <div className="mt-4 rounded-2xl bg-cream-50 p-3">
-              <p className="text-[10px] font-bold tracking-[0.1em] text-persis-800 uppercase">Ubah status</p>
+              <p className="text-[10px] font-bold tracking-[0.1em] text-persis-800 uppercase">
+                Ubah status
+              </p>
               <p className="mt-1 text-justify text-[10.5px] leading-relaxed text-ink-600">
-                Verifikasi bila berkasnya sudah lengkap — data pendaftar langsung masuk ke daftar siswa/mahasiswa
-                sekolah — atau tolak bila tidak memenuhi syarat.
+                Verifikasi bila berkasnya sudah lengkap — data pendaftar langsung masuk ke daftar
+                siswa/mahasiswa sekolah — atau tolak bila tidak memenuhi syarat.
               </p>
               <div className="mt-3 space-y-2">
                 {data.status !== "diverifikasi" ? (
@@ -371,12 +401,18 @@ export default function PopupPendaftar({
             </div>
 
             {data.status === "ditolak" || data.status === "batal" ? (
-              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-3" data-testid="popup-hapus-blok">
-                <p className="text-[10px] font-bold tracking-[0.1em] text-rose-700 uppercase">Hapus data pendaftaran</p>
+              <div
+                className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-3"
+                data-testid="popup-hapus-blok"
+              >
+                <p className="text-[10px] font-bold tracking-[0.1em] text-rose-700 uppercase">
+                  Hapus data pendaftaran
+                </p>
                 <p className="mt-1 text-justify text-[10.5px] leading-relaxed text-ink-600">
-                  Pendaftaran ini sudah {LABEL_STATUS[data.status].toLowerCase()}. Menghapusnya akan membuang data
-                  pendaftaran beserta data {istilah.sebutanKecil}, tagihan, dan riwayat pembayaran yang pernah
-                  tercatat untuknya — sehingga angkanya hilang dari dashboard SPMB, Sekolah, dan Tata Usaha.
+                  Pendaftaran ini sudah {LABEL_STATUS[data.status].toLowerCase()}. Menghapusnya akan
+                  membuang data pendaftaran beserta data {istilah.sebutanKecil}, tagihan, dan
+                  riwayat pembayaran yang pernah tercatat untuknya — sehingga angkanya hilang dari
+                  dashboard SPMB, Sekolah, dan Tata Usaha.
                 </p>
                 <button
                   type="button"

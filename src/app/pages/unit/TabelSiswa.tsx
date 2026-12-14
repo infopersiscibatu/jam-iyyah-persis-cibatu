@@ -10,6 +10,8 @@ import {
 import FormSiswa from "./FormSiswa";
 import { useIstilah } from "../../lib/istilah";
 import { tautanPortalWali } from "../../lib/waliPortal";
+import { salinTeks, tautanWhatsapp } from "../../lib/tautanWhatsapp";
+import { beritahu } from "../../lib/notifikasiAdmin";
 import { KerangkaTabel } from "../../components/Kerangka";
 
 /**
@@ -24,11 +26,11 @@ const SARINGAN = [
   { id: "semua", label: "Semua" },
 ];
 
-/** Ubah nomor menjadi tautan WhatsApp: 0812… → 62812… */
+/* Tautan WhatsApp memakai aplikasi WhatsApp biasa (bukan WhatsApp Business). */
 const tautanWa = (nomor: string) => {
   const digit = nomor.replace(/[^0-9]/g, "");
   if (digit.length < 8) return "";
-  return `https://wa.me/${digit.startsWith("0") ? `62${digit.slice(1)}` : digit}`;
+  return tautanWhatsapp(nomor);
 };
 
 export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
@@ -50,6 +52,13 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
   const [terbuka, setTerbuka] = useState<
     { mode: "tambah" } | { mode: "ubah"; siswa: SiswaUnit } | null
   >(null);
+
+  /**
+   * Teks pesan PIN untuk wali: PIN, nama, dan tautan portal wali supaya wali tinggal
+   * menekannya. Dipakai pada tombol "kirim ke wali" dan "salin pesan".
+   */
+  const pesanPin = (s: SiswaUnit) =>
+    `Assalamu'alaikum, berikut PIN ${istilah.portal.toLowerCase()} untuk ${s.nama}: ${s.pinWali}.\n\nSilakan masuk ke ${istilah.portal.toLowerCase()} melalui tautan ini:\n${tautanPortalWali()}`;
 
   const muat = useCallback(
     async (lewat = 0) => {
@@ -241,10 +250,8 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
                                 <>
                                   {" · "}
                                   <a
-                                    href={`${wa}?text=${encodeURIComponent(
-                                      /* Tautan portal ikut dikirim supaya wali tinggal menekannya. */
-                                      `Assalamu'alaikum, berikut PIN ${istilah.portal.toLowerCase()} untuk ${s.nama}: ${s.pinWali}.\n\nSilakan masuk ke ${istilah.portal.toLowerCase()} melalui tautan ini:\n${tautanPortalWali()}`,
-                                    )}`}
+                                    data-testid={`siswa-pin-kirim-${s.id}`}
+                                    href={tautanWhatsapp(s.waliTelepon, pesanPin(s))}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={(e) => e.stopPropagation()}
@@ -252,6 +259,25 @@ export default function TabelSiswa({ onBerubah }: { onBerubah?: () => void }) {
                                   >
                                     kirim ke wali
                                   </a>
+                                  {" · "}
+                                  <button
+                                    type="button"
+                                    data-testid={`siswa-pin-salin-${s.id}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void salinTeks(pesanPin(s)).then((berhasil) =>
+                                        beritahu(
+                                          berhasil ? "sukses" : "galat",
+                                          berhasil
+                                            ? "Pesan PIN disalin. Tempel di WhatsApp biasa."
+                                            : "Pesan tidak bisa disalin otomatis.",
+                                        ),
+                                      );
+                                    }}
+                                    className="font-semibold text-persis-900 underline"
+                                  >
+                                    salin pesan
+                                  </button>
                                 </>
                               ) : null}
                             </span>
