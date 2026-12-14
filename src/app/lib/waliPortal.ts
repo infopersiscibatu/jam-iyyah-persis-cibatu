@@ -167,6 +167,17 @@ export type DataWali = {
   notifikasi: { perangkat: number };
 };
 
+/**
+ * Alamat lengkap portal wali untuk dibagikan lewat WhatsApp bersama PIN.
+ *
+ * Diambil dari alamat situs yang sedang dibuka, jadi tautannya tetap benar walaupun
+ * kampus atau sekolah memakai domain sendiri — tidak ada alamat yang ditulis mati.
+ */
+export function tautanPortalWali(): string {
+  const asal = typeof window === "undefined" ? "" : window.location.origin;
+  return `${asal}/#/wali`;
+}
+
 export function tokenWali(): string {
   try {
     return window.localStorage.getItem(KUNCI) ?? "";
