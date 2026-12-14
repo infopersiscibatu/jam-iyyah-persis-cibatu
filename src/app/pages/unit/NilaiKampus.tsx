@@ -215,7 +215,6 @@ export default function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) 
           jurusan: isi?.prodi?.nama ?? dibuka.jurusan,
         },
         santri: (isi?.santri ?? []).map((s) => ({
-          nis: s.nis,
           nama: s.nama,
           nilai: s.nilai?.nilai ?? null,
           predikat: s.nilai?.predikat ?? "",
@@ -425,7 +424,6 @@ export default function NilaiKampus({ onBukaMenu }: { onBukaMenu?: (id: string) 
                           </span>
                           <span className="mt-0.5 block text-[10px] text-persis-900">
                             {[
-                              s.nis ? `NIM ${s.nis}` : "",
                               s.kelas,
                               s.nilai
                                 ? s.nilai.terbit
