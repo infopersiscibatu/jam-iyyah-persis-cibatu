@@ -232,19 +232,19 @@ const MUTU: Record<string, number> = {
 /**
  * Nilai mutu satu baris.
  *
- * Predikat yang ditulis petugas dipakai lebih dahulu; bila kosong, angkanya diterjemahkan
- * dengan skala yang sama dengan menu Nilai (A ≥ 90, B+ ≥ 80, B ≥ 70, C ≥ 60, D di bawahnya).
+ * Predikat yang tersimpan dipakai lebih dahulu; bila kosong, angkanya diterjemahkan dengan
+ * skala menu Nilai: A ≥ 85, B ≥ 70, C ≥ 60, D ≥ 50, E di bawah 50.
  */
 const mutuBaris = (baris: BarisKhs): number | null => {
   if (!baris.adaNilai || baris.nilai === null) return null;
   const predikat = (baris.predikat ?? "").trim().toUpperCase();
   if (predikat in MUTU) return MUTU[predikat];
   const n = baris.nilai;
-  if (n >= 90) return 4;
-  if (n >= 80) return 3.3;
+  if (n >= 85) return 4;
   if (n >= 70) return 3;
   if (n >= 60) return 2;
-  return 1;
+  if (n >= 50) return 1;
+  return 0;
 };
 
 /**
@@ -493,6 +493,205 @@ export async function buatNilaiPdf(opsi: OpsiEksporNilai): Promise<Blob> {
   }
 
   return dok.output("blob");
+}
+
+/* ---------------------- daftar nilai satu mata kuliah (kampus) ---------------------- */
+
+/** Satu mahasiswa pada daftar nilai sebuah mata kuliah. */
+export type BarisDaftarNilai = {
+  nis?: string;
+  nama: string;
+  /** Angka nilai 0–100; null berarti belum dinilai. */
+  nilai: number | null;
+  predikat: string;
+};
+
+export type OpsiDaftarNilai = {
+  /** Mata kuliah yang nilainya didaftar. */
+  mapel: { nama: string; kode?: string; sks?: number; semester?: number; jurusan?: string };
+  /** Mahasiswa prodi & semester mata kuliah ini beserta nilainya. */
+  santri: BarisDaftarNilai[];
+  tahunAkademik?: string;
+  unit?: string;
+  badan?: string;
+  alamat?: string;
+  kontak?: string;
+  email?: string;
+  logo?: string;
+  judul?: string;
+};
+
+/**
+ * Berkas PDF daftar nilai satu mata kuliah — laporan KHS dari sisi mata kuliah.
+ *
+ * Kopnya sama dengan kartu hasil studi (kop surat), lalu identitas mata kuliah dan tabel
+ * mahasiswa beserta nilai dan predikatnya.
+ */
+export async function buatDaftarNilaiPdf(opsi: OpsiDaftarNilai): Promise<Blob> {
+  const { jsPDF } = await import("jspdf");
+  const autoTable = (await import("jspdf-autotable")).default;
+
+  const dok = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: true });
+  const lebar = dok.internal.pageSize.getWidth();
+  const tinggi = dok.internal.pageSize.getHeight();
+  const tepi = 34;
+  const lebarIsi = lebar - tepi * 2;
+  const badan = opsi.unit?.trim() || opsi.badan?.trim() || "";
+  const judul = opsi.judul?.trim() || "Daftar Nilai";
+  const logo = await siapkanLogo(opsi.logo);
+
+  const yKop = gambarKop(
+    dok,
+    {
+      unit: opsi.unit,
+      badan: opsi.badan,
+      alamat: opsi.alamat,
+      kontak: opsi.kontak,
+      email: opsi.email,
+      judul,
+      tahunAkademik: opsi.tahunAkademik,
+      logo,
+    },
+    { tepi, lebarHalaman: lebar },
+  );
+
+  /* -------------------------------- identitas -------------------------------- */
+  const identitas = [
+    { label: "Mata kuliah", isi: opsi.mapel.nama || "–" },
+    {
+      label: "Program studi",
+      isi: opsi.mapel.jurusan?.trim() || (opsi.mapel.kode ?? "") || "–",
+    },
+    {
+      label: "Semester",
+      isi: opsi.mapel.semester ? String(opsi.mapel.semester) : "–",
+    },
+    { label: "SKS", isi: opsi.mapel.sks ? String(opsi.mapel.sks) : "–" },
+  ];
+
+  const xLabel = tepi + 16;
+  dok.setFont("helvetica", "normal");
+  dok.setFontSize(8.5);
+  const xTitikDua =
+    xLabel + Math.max(...identitas.map((baris) => dok.getTextWidth(baris.label))) + 6;
+  const xNilai = xTitikDua + 10;
+  const lebarNilai = lebar - tepi - xNilai - 14;
+
+  dok.setFont("helvetica", "bold");
+  dok.setFontSize(9.5);
+  const barisIdentitas = identitas.map((baris) => ({
+    ...baris,
+    potongan: dok.splitTextToSize(baris.isi, lebarNilai) as string[],
+  }));
+
+  const JARAK_BARIS = 16;
+  const PADDING_KOTAK = 9;
+  const tinggiIsi = barisIdentitas.reduce(
+    (jumlah, b) => jumlah + Math.max(1, b.potongan.length) * JARAK_BARIS,
+    0,
+  );
+  const yAwal = yKop + 16;
+  const tinggiKotak = PADDING_KOTAK * 2 + tinggiIsi;
+
+  dok.setFillColor(WARNA.krem);
+  dok.setDrawColor(WARNA.garis);
+  dok.setLineWidth(0.6);
+  dok.roundedRect(tepi, yAwal, lebarIsi, tinggiKotak, 6, 6, "FD");
+
+  let yBaris = yAwal + PADDING_KOTAK;
+  for (const baris of barisIdentitas) {
+    const tinggi = Math.max(1, baris.potongan.length) * JARAK_BARIS;
+    const dasar = yBaris + tinggi / 2 + 3.2;
+    dok.setFont("helvetica", "normal");
+    dok.setFontSize(8.5);
+    dok.setTextColor(WARNA.abuAbu);
+    dok.text(baris.label, xLabel, dasar);
+    dok.text(":", xTitikDua, dasar);
+    dok.setFont("helvetica", "bold");
+    dok.setFontSize(9.5);
+    dok.setTextColor(WARNA.tinta);
+    dok.text(baris.potongan[0] ?? "", xNilai, dasar);
+    for (let lain = 1; lain < baris.potongan.length; lain += 1) {
+      dok.text(baris.potongan[lain], xNilai, dasar + lain * JARAK_BARIS);
+    }
+    yBaris += tinggi;
+  }
+
+  /* ---------------------------------- tabel ---------------------------------- */
+  const y = yAwal + tinggiKotak + 22;
+  autoTable(dok, {
+    startY: y,
+    margin: { left: tepi, right: tepi, bottom: 46 },
+    theme: "grid",
+    head: [["No", "NIM", "Nama mahasiswa", "Nilai", "Predikat"]],
+    body: opsi.santri.map((baris, urutan) => [
+      String(urutan + 1),
+      baris.nis?.trim() || "–",
+      baris.nama,
+      baris.nilai === null ? "–" : angkaNilai(baris.nilai),
+      baris.nilai === null ? "–" : baris.predikat || "–",
+    ]),
+    styles: {
+      font: "helvetica",
+      fontSize: 8.5,
+      cellPadding: { top: 4.5, right: 6, bottom: 4.5, left: 6 },
+      textColor: WARNA.tinta,
+      lineColor: WARNA.garis,
+      lineWidth: 0.5,
+    },
+    headStyles: {
+      fillColor: WARNA.persis,
+      textColor: WARNA.putih,
+      fontStyle: "bold",
+      fontSize: 7.5,
+    },
+    alternateRowStyles: { fillColor: WARNA.krem },
+    columnStyles: {
+      0: { cellWidth: 26, halign: "center", textColor: WARNA.abuAbu },
+      1: { cellWidth: 72, halign: "center" },
+      2: { cellWidth: "auto" },
+      3: { cellWidth: 54, halign: "center", fontStyle: "bold" },
+      4: { cellWidth: 62, halign: "center" },
+    },
+    didDrawPage: () => {
+      if (dok.getCurrentPageInfo().pageNumber > 1) {
+        dok.setFont("helvetica", "bold");
+        dok.setFontSize(10);
+        dok.setTextColor(WARNA.persis);
+        dok.text(`${judul} · ${opsi.mapel.nama}`, tepi, 40);
+        dok.setDrawColor(WARNA.garis);
+        dok.setLineWidth(0.6);
+        dok.line(tepi, 48, lebar - tepi, 48);
+      }
+    },
+  });
+
+  /* ------------------------------ kaki tiap halaman ------------------------------ */
+  const jumlahHalaman = dok.getNumberOfPages();
+  for (let halaman = 1; halaman <= jumlahHalaman; halaman += 1) {
+    dok.setPage(halaman);
+    dok.setFont("helvetica", "normal");
+    dok.setFontSize(7);
+    dok.setTextColor(WARNA.abuAbu);
+    dok.text(badan, tepi, tinggi - 18);
+    dok.text(`Halaman ${halaman} dari ${jumlahHalaman}`, lebar / 2, tinggi - 18, {
+      align: "center",
+    });
+    dok.text(tanggalIndo(), lebar - tepi, tinggi - 18, { align: "right" });
+  }
+
+  return dok.output("blob");
+}
+
+/** Nama berkas daftar nilai, mis. nilai-bahasa-arab-i-semester-1.pdf. */
+export function namaBerkasDaftarNilai(opsi: OpsiDaftarNilai): string {
+  const semester = opsi.mapel.semester ? `-semester-${opsi.mapel.semester}` : "";
+  return `${slug(`nilai-${opsi.mapel.nama}`)}${semester}.pdf`;
+}
+
+/** Unduh daftar nilai satu mata kuliah sebagai berkas PDF. */
+export async function unduhDaftarNilaiPdf(opsi: OpsiDaftarNilai): Promise<void> {
+  simpanBlob(await buatDaftarNilaiPdf(opsi), namaBerkasDaftarNilai(opsi));
 }
 
 /** Nama berkas unduhan, mis. khs-aisyah-semester-3.pdf. */

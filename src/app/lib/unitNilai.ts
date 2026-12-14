@@ -159,6 +159,112 @@ export const ambilNilaiSiswa = (
 export const daftarLingkupNilai = () =>
   mintaUnit<JawabanLingkupNilai>("/api/unit/sekolah/nilai/lingkup");
 
+/* ------------------- alur nilai kampus: prodi → semester → mata kuliah ------------------- */
+
+/** Satu mata kuliah pada daftar alur nilai kampus. */
+export type MapelNilaiKampus = {
+  id: string;
+  nama: string;
+  kode: string;
+  /** Semester mata kuliah menurut menu Mata Kuliah. */
+  semester: number;
+  /** Bobot SKS (0 bila belum diisi). */
+  sks: number;
+  kelompok: string;
+  /** Nama program studi pemilik mata kuliah; kosong untuk MKU. */
+  jurusan: string;
+  /** Berapa nilai yang sudah tersimpan untuk mata kuliah ini. */
+  jumlahNilai: number;
+  jumlahTerbit: number;
+};
+
+export type JawabanMapelNilai = {
+  ok: boolean;
+  semester: number;
+  prodi: string;
+  /** Tahun ajaran / semester berjalan, mis. "Ganjil 2026/2027" — dipakai kop berkas. */
+  tahunAkademik?: string;
+  mapel: MapelNilaiKampus[];
+  /** Mata kuliah prodi ini yang belum berisi semester, sehingga tak muncul di daftar. */
+  tanpaSemester: number;
+};
+
+export const daftarMapelNilai = (isian: { prodi?: string; semester: number }) => {
+  const kueri = new URLSearchParams({ semester: String(isian.semester) });
+  if (isian.prodi) kueri.set("prodi", isian.prodi);
+  return mintaUnit<JawabanMapelNilai>(`/api/unit/sekolah/nilai/mapel?${kueri.toString()}`);
+};
+
+/** Satu mahasiswa pada tabel isian nilai sebuah mata kuliah. */
+export type MahasiswaNilaiMapel = {
+  id: string;
+  nama: string;
+  nis: string;
+  kelas: string;
+  /** Nilai yang sudah tersimpan; null berarti belum dinilai. */
+  nilai: { nilai: number; predikat: string; terbit: boolean } | null;
+};
+
+export type JawabanIsiMapel = {
+  ok: boolean;
+  semester: number;
+  prodi: { id: string; nama: string } | null;
+  mapel: MapelNilaiKampus;
+  santri: MahasiswaNilaiMapel[];
+};
+
+/** Daftar mahasiswa prodi & semester ini beserta nilainya untuk satu mata kuliah. */
+export const daftarNilaiMapel = (
+  mapelId: string,
+  isian: { prodi?: string; semester?: number } = {},
+) => {
+  const kueri = new URLSearchParams();
+  if (isian.prodi) kueri.set("prodi", isian.prodi);
+  if (isian.semester) kueri.set("semester", String(isian.semester));
+  const ekor = kueri.toString();
+  return mintaUnit<JawabanIsiMapel>(
+    `/api/unit/sekolah/nilai/mapel/${encodeURIComponent(mapelId)}${ekor ? `?${ekor}` : ""}`,
+  );
+};
+
+export type JawabanSimpanNilaiMapel = {
+  ok: boolean;
+  tersimpan: number;
+  dilewati: { santriId?: string; alasan: string }[];
+  pesan?: string;
+};
+
+/** Simpan nilai satu mata kuliah untuk beberapa mahasiswa sekaligus. */
+export const simpanNilaiMapel = (
+  mapelId: string,
+  isian: { semester?: string; baris: { santriId: string; nilai: string }[] },
+) =>
+  mintaUnit<JawabanSimpanNilaiMapel>(
+    `/api/unit/sekolah/nilai/mapel/${encodeURIComponent(mapelId)}`,
+    { method: "POST", body: JSON.stringify(isian) },
+  );
+
+/** Terbitkan seluruh nilai satu mata kuliah, lalu beri tahu HP wali tiap mahasiswanya. */
+export const terbitkanNilaiMapel = (mapelId: string) =>
+  mintaUnit<{ ok: boolean; jumlah: number; mahasiswa?: number; pesan?: string }>(
+    `/api/unit/sekolah/nilai/mapel/${encodeURIComponent(mapelId)}/terbit`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+
+/**
+ * Predikat dari angka nilai: di bawah 50 E, 50–59 D, 60–69 C, 70–84 B, 85–100 A.
+ * Sama persis dengan yang dipakai server saat menyimpan nilai.
+ */
+export function predikatNilai(nilai: number | string | null | undefined): string {
+  const n = Number(String(nilai ?? "").replace(",", "."));
+  if (!Number.isFinite(n)) return "";
+  if (n >= 85) return "A";
+  if (n >= 70) return "B";
+  if (n >= 60) return "C";
+  if (n >= 50) return "D";
+  return "E";
+}
+
 /** Satu baris tabel nilai: satu mata kuliah dengan angka & predikatnya. */
 export type BarisNilaiMasal = {
   mapelId: string;
