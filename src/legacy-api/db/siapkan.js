@@ -162,14 +162,45 @@ async function siapkanSkema(tanya) {
   }
 
   /*
-   * PIN portal wali (kolom `pin_wali` pada data mahasiswa/siswa) kini boleh sampai 12
-   * angka. Kolomnya dilebarkan menjadi text supaya PIN 9–12 angka tidak terpotong bila
-   * dulu dibuat terbatas (mis. varchar(8)). Aman dijalankan berulang.
+   * PIN portal wali (kolom `pin_wali` pada data mahasiswa/siswa) kini 4–12 angka.
+   *
+   * Tiga hal dibereskan sekaligus, masing-masing aman dijalankan berulang:
+   *  1. kolomnya dilebarkan menjadi text supaya PIN 9–12 angka tidak terpotong;
+   *  2. check constraint lama `santri_pin_wali_check` (batas 4–8 angka) dibuang —
+   *     inilah yang menolak PIN panjang dengan pesan "violates check constraint";
+   *  3. dipasang ulang dengan batas 4–12 angka.
    */
   try {
     await tanya("alter table public.santri alter column pin_wali type text");
   } catch (e) {
     console.error("Kolom pin_wali belum bisa dilebarkan:", e.message);
+  }
+  try {
+    /*
+     * Buang semua check constraint pada `santri` yang menyebut pin_wali — namanya bisa
+     * berbeda-beda antar database, jadi dicari dari katalog lalu dilepas satu per satu.
+     */
+    const batas = await tanya(
+      `select con.conname as nama
+         from pg_constraint con
+         join pg_class rel on rel.oid = con.conrelid
+         join pg_namespace nsp on nsp.oid = rel.relnamespace
+        where nsp.nspname = 'public'
+          and rel.relname = 'santri'
+          and con.contype = 'c'
+          and pg_get_constraintdef(con.oid) ilike '%pin_wali%'`,
+    );
+    for (const baris of batas.rows ?? []) {
+      const nama = String(baris.nama ?? "").replace(/"/g, '""');
+      if (!nama) continue;
+      await tanya(`alter table public.santri drop constraint if exists "${nama}"`);
+    }
+    await tanya(
+      `alter table public.santri add constraint santri_pin_wali_check
+         check (pin_wali is null or pin_wali ~ '^[0-9]{4,12}$')`,
+    );
+  } catch (e) {
+    console.error("Batas PIN portal wali (4–12 angka) belum terpasang:", e.message);
   }
 }
 
