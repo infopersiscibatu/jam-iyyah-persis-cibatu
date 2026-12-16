@@ -107,7 +107,7 @@ function MasukWali({ onMasuk }: { onMasuk: (pin: string) => Promise<void> }) {
               autoComplete="off"
               data-testid="wali-pin"
               value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 8))}
+              onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 12))}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void kirim();
               }}
