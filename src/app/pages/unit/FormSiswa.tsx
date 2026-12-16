@@ -202,9 +202,9 @@ export default function FormSiswa({
         <div>
           <Kolom
             testid="siswa-pin"
-            label={`PIN ${istilah.portal.toLowerCase()} (4–8 angka)`}
+            label={`PIN ${istilah.portal.toLowerCase()} (4–12 angka)`}
             nilai={isian.pinWali}
-            onUbah={(v) => isi("pinWali")(v.replace(/[^0-9]/g, "").slice(0, 8))}
+            onUbah={(v) => isi("pinWali")(v.replace(/[^0-9]/g, "").slice(0, 12))}
             placeholder="Misalnya 246810"
           />
           <div className="mt-1.5 flex items-center justify-between gap-2">
