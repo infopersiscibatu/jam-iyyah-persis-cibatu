@@ -160,6 +160,17 @@ async function siapkanSkema(tanya) {
   } catch (e) {
     console.error("Kolom semester/jurusan mata_pelajaran belum siap:", e.message);
   }
+
+  /*
+   * PIN portal wali (kolom `pin_wali` pada data mahasiswa/siswa) kini boleh sampai 12
+   * angka. Kolomnya dilebarkan menjadi text supaya PIN 9–12 angka tidak terpotong bila
+   * dulu dibuat terbatas (mis. varchar(8)). Aman dijalankan berulang.
+   */
+  try {
+    await tanya("alter table public.santri alter column pin_wali type text");
+  } catch (e) {
+    console.error("Kolom pin_wali belum bisa dilebarkan:", e.message);
+  }
 }
 
 async function isiBenih(tanya) {
