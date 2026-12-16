@@ -115,8 +115,9 @@ const __ekspor = function pasangRuteWali(app, { tanya, storage, push, tagihanBul
   app.post("/api/wali/masuk", async (req, res) => {
     try {
       const pin = String(req.body?.pin ?? "").trim();
-      if (!/^[0-9]{4,8}$/.test(pin)) {
-        return res.status(400).json({ pesan: "PIN wali santri terdiri dari 4 sampai 8 angka." });
+      /* PIN wali 4–12 angka, sama dengan batas di menu Mahasiswa/Siswa. */
+      if (!/^[0-9]{4,12}$/.test(pin)) {
+        return res.status(400).json({ pesan: "PIN wali santri terdiri dari 4 sampai 12 angka." });
       }
 
       const siswa = await satu(

@@ -337,7 +337,10 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
     program: rapikan(b.program, 60),
     wali_nama: rapikan(b.waliNama, 90),
     wali_telepon: rapikan(b.waliTelepon, 30),
-    pin_wali: /^[0-9]{4,8}$/.test(String(b.pinWali ?? "").trim()) ? String(b.pinWali).trim() : null,
+    /* PIN portal wali 4–12 angka; angka lebih dari 8 tetap diterima. */
+    pin_wali: /^[0-9]{4,12}$/.test(String(b.pinWali ?? "").trim())
+      ? String(b.pinWali).trim()
+      : null,
   });
 
   /** PIN wali tidak boleh dipakai dua siswa. */
