@@ -101,19 +101,32 @@ function MasukWali({ onMasuk }: { onMasuk: (pin: string) => Promise<void> }) {
           </p>
 
           <label className="mt-4 block">
+            {/*
+              PIN ditampilkan apa adanya — bukan bintang — supaya wali bisa memastikan
+              angkanya tidak salah ketik sebelum menekan Masuk.
+            */}
             <input
+              type="text"
               inputMode="numeric"
               aria-label="PIN wali"
               autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               data-testid="wali-pin"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 12))}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void kirim();
               }}
-              placeholder="••••••"
-              className="mt-1.5 w-full rounded-xl border border-black/[0.12] bg-white px-4 py-3 text-center text-[18px] font-bold tracking-[0.4em] text-ink-900 outline-none placeholder:tracking-[0.3em] placeholder:text-ink-300 focus:border-persis-800/40"
+              placeholder="Ketik PIN di sini"
+              className="mt-1.5 w-full rounded-xl border border-black/[0.12] bg-white px-4 py-3 text-center text-[18px] font-bold tracking-[0.18em] text-ink-900 outline-none placeholder:text-[12px] placeholder:font-semibold placeholder:tracking-normal placeholder:text-ink-300 focus:border-persis-800/40"
             />
+            <span
+              data-testid="wali-pin-terlihat"
+              className="mt-1.5 block text-center text-[10px] leading-relaxed text-ink-400"
+            >
+              Angka PIN terlihat apa adanya agar tidak salah ketik.
+            </span>
           </label>
 
           {galat ? (
