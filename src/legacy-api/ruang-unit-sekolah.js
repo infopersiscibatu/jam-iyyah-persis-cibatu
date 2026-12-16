@@ -343,6 +343,17 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       : null,
   });
 
+  /**
+   * PIN yang diketik petugas tetapi bukan 4–12 angka — ditolak dengan pesan yang jelas,
+   * bukan dibuang diam-diam supaya PIN yang sudah ada tidak hilang tanpa kabar.
+   */
+  const pinTidakSah = (b) => {
+    const diminta = String(b?.pinWali ?? "").trim();
+    return Boolean(diminta) && !/^[0-9]{4,12}$/.test(diminta);
+  };
+
+  const PESAN_PIN = "PIN portal wali harus 4 sampai 12 angka.";
+
   /** PIN wali tidak boleh dipakai dua siswa. */
   const pinTerpakai = async (pin, kecualiId) => {
     if (!pin) return null;
@@ -360,6 +371,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       const isian = bacaIsianSiswa(req.body || {});
       if (!isian.nama || isian.nama.length < 3)
         return res.status(400).json({ pesan: "Nama siswa minimal 3 huruf." });
+      if (pinTidakSah(req.body || {})) return res.status(400).json({ pesan: PESAN_PIN });
 
       const unit = await satu("select id, jenjang_id from unit_pendidikan where id = $1", [
         sesi.unit_id,
@@ -393,6 +405,10 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       res.json({ ok: true, id, ringkasan: await hitungSiswa(sesi.unit_id) });
     } catch (e) {
+      /* Batas PIN di database belum terlebar: beri pesan yang bisa dipahami petugas. */
+      if (/pin_wali_check/i.test(String(e.message))) {
+        return res.status(400).json({ pesan: PESAN_PIN });
+      }
       res.status(500).json({ pesan: e.message });
     }
   });
@@ -405,6 +421,7 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
       const isian = bacaIsianSiswa(req.body || {});
       if (!isian.nama || isian.nama.length < 3)
         return res.status(400).json({ pesan: "Nama siswa minimal 3 huruf." });
+      if (pinTidakSah(req.body || {})) return res.status(400).json({ pesan: PESAN_PIN });
 
       const dipakai = await pinTerpakai(isian.pin_wali, req.params.id);
       if (dipakai) {
@@ -432,6 +449,10 @@ const __ekspor = function pasangRuteUnitSekolah(app, { tanya, push }) {
 
       res.json({ ok: true, ringkasan: await hitungSiswa(sesi.unit_id) });
     } catch (e) {
+      /* Batas PIN di database belum terlebar: beri pesan yang bisa dipahami petugas. */
+      if (/pin_wali_check/i.test(String(e.message))) {
+        return res.status(400).json({ pesan: PESAN_PIN });
+      }
       res.status(500).json({ pesan: e.message });
     }
   });
